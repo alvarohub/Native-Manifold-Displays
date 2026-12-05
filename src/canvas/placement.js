@@ -96,7 +96,10 @@ export class SurfacePlacement {
     if (Math.hypot(dot3(heading, face.u), dot3(heading, face.v)) <= 1e-12 * Math.hypot(...heading)) {
       throw new Error('Placement heading has no tangent component at the ray hit');
     }
-    return new SurfacePlacement(surface, frameFromPoint(surface, hit, heading, scale));
+    const frame = frameFromPoint(surface, hit, heading, scale);
+    // Anchor on the side the ray actually hit, even if the triangle winds away from the viewer.
+    frame.hand = dot3(face.n, direction) > 0 ? -1 : 1;
+    return new SurfacePlacement(surface, frame);
   }
 
   static fromHit(surface, hit, { heading = [1, 0, 0], scale = 1 } = {}) {

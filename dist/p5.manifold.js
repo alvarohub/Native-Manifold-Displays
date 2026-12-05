@@ -3331,7 +3331,9 @@
       if (Math.hypot(dot3(heading, face.u), dot3(heading, face.v)) <= 1e-12 * Math.hypot(...heading)) {
         throw new Error("Placement heading has no tangent component at the ray hit");
       }
-      return new _SurfacePlacement(surface, frameFromPoint(surface, hit, heading, scale));
+      const frame = frameFromPoint(surface, hit, heading, scale);
+      frame.hand = dot3(face.n, direction) > 0 ? -1 : 1;
+      return new _SurfacePlacement(surface, frame);
     }
     static fromHit(surface, hit, { heading = [1, 0, 0], scale = 1 } = {}) {
       if (!hit || !surface.faceById(hit.faceId)) throw new Error("A valid surface raycast hit is required");
@@ -4080,7 +4082,16 @@
       //  - 12 * F numbers (RGBA in [0,1] per triangle corner, matching SurfaceView.setFaceColors)
       //  - 4 * F numbers (RGBA in [0,1] per face)
       //  - F hex strings ('#rrggbb' per face)
+      // Register and select a provider on first use. Subsequent uploads respect the appearance panel.
       setFaceColors(colors) {
+        this._storeFaceColors(colors);
+        if (!this.customLabel) {
+          this.customLabel = "Custom face colours";
+          this.setOptions({ faces: { source: "custom" } });
+        }
+        return this;
+      }
+      _storeFaceColors(colors) {
         this.assertActive();
         const F = this.surface.faces.length;
         if (!colors) throw new Error("Face colours are required");
@@ -4160,7 +4171,7 @@
         for (const v of vs) {
           r = Math.max(r, Math.hypot(v.position[0] - c[0], v.position[1] - c[1], v.position[2] - c[2]));
         }
-        const cam = p._renderer?._curCamera;
+        const cam = p._renderer?.states?.curCamera ?? p._renderer?._curCamera;
         let dir = cam ? [cam.eyeX - c[0], cam.eyeY - c[1], cam.eyeZ - c[2]] : [1, -0.8, 1.1];
         const len = Math.hypot(...dir);
         if (len < 1e-6) dir = [1 / 1.7, -0.8 / 1.7, 1.1 / 1.7];

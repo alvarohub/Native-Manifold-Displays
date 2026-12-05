@@ -157,7 +157,15 @@ export const tests = {
       style: { faces: { source: 'K' } },
     });
     assert(display.legend('faces').colors.length === 17, 'K legend returned');
-    display.setFaceColors(Array.from({ length: cube.faces.length }, () => '#ff8800'));
+    const colors = Array(cube.faces.length).fill('#ff8800');
+    display.setFaceColors(colors);
+    assert(display.settings.faces.source === 'K', 'updating a registered provider preserves the appearance setting');
+    const simple = fn.createManifoldCanvas.call(mockSketch, cube);
+    simple.setFaceColors(colors);
+    assert(simple.settings.faces.source === 'custom', 'simple sketches see their colours without registering a provider');
+    simple.setOptions({ faces: { source: 'H' } });
+    simple.setFaceColors(colors);
+    assert(simple.settings.faces.source === 'H', 'later animation frames do not override manual selection');
     display.setOptions({ faces: { source: 'custom' } });
     assert(display.settings.faces.source === 'custom', 'custom face source active');
 

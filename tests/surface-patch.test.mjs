@@ -35,6 +35,16 @@ function fails(fn, text) {
 }
 
 export const tests = {
+  'surface placement: viewing the same sheet gives the same drawing axes regardless of triangle winding'() {
+    const mesh = planeMesh(2, 2, 2, 2);
+    for (const triangles of [mesh.triangles, mesh.triangles.map(([a, b, c]) => [a, c, b])]) {
+      const surface = Surface.fromMesh({ ...mesh, triangles });
+      const p = SurfacePlacement.fromRay(surface, { origin: [0.1, 0.2, 2], direction: [0, 0, -1] });
+      p.translate(0.05, 0.125);
+      nearVec(surface.to3D(p.frame.anchor), [0.15, 0.325, 0], 1e-9, 'local right and up stay viewer-aligned');
+    }
+  },
+
   'surface patch: image triangles fold across cube seams with exact area and no off-surface chords'() {
     const surface = Surface.fromMesh(cubeMesh(2, 1)), p = placement(surface);
     const patch = surfacePatch(surface, p.frame, { width: 0.65, height: 0.4 });
