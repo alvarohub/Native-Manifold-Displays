@@ -16,8 +16,10 @@ import {
   tetrahedronMesh,
   dodecahedronMesh,
   stellatedDodecahedronMesh,
+  mobiusBandMesh,
   elasticMobiusMesh,
   paperMobiusMesh,
+  kleinBottleMesh,
   importMesh,
   surfaceEdges,
   gaussianCurvature,
@@ -28,6 +30,11 @@ import { makeFrame, parseSVGPath, contoursFromCommands, contoursBBox, transformC
 import { surfaceSettings, scalarRange, edgeOpacity, computeSpotLights } from '../style/surfaceStyle.js';
 
 export const P5_VERSION = '2.3.4';
+
+// p5's WEBGL world is mirror-handed (screen y points DOWN, z toward the viewer), so the library's
+// "left of heading" is screen-up for a viewer outside the surface only after flipping the frame's
+// handedness. Doing it once at this boundary keeps decals and contours upright and un-mirrored.
+const p5Frame = (frame) => ({ ...frame, hand: -(frame.hand ?? 1) });
 
 // Unit octahedron (8 triangles, 24 corners) for fast single-draw-call batched vertex/particle markers.
 const OCTA_VERTS = [
@@ -92,10 +99,14 @@ export function manifoldAddon(p5, fn, lifecycles) {
     Surface.fromMesh(stellatedDodecahedronMesh(radius), { name: 'stellated' });
   fn.twistedTriTorusSurface = (R = 1.2, r = 0.46, nu = 72, nvPerSide = 6, thirdTwists = 1) =>
     Surface.fromMesh(twistedTriTorusMesh(R, r, nu, nvPerSide, thirdTwists), { name: 'twistedTriTorus' });
-  fn.mobiusSurface = (R = 1.5, w = 0.8, nu = 96, nv = 8) =>
-    Surface.fromMesh(elasticMobiusMesh(R, w, nu, nv), { name: 'mobius' });
+  fn.mobiusSurface = (R = 1.1, w = 0.5, nu = 96, nv = 8) =>
+    Surface.fromMesh(mobiusBandMesh(R, w, nu, nv, 1), { name: 'mobius' });
+  fn.elasticMobiusSurface = (R = 1.5, w = 0.8, nu = 96, nv = 8) =>
+    Surface.fromMesh(elasticMobiusMesh(R, w, nu, nv), { name: 'mobiusElastic' });
   fn.paperMobiusSurface = (L = 7, w = 0.6, nu = 64) =>
     Surface.fromMesh(paperMobiusMesh(L, w, nu), { name: 'mobiusPaper' });
+  fn.kleinBottleSurface = (R = 1.0, r = 0.4, nu = 96, nv = 36) =>
+    Surface.fromMesh(kleinBottleMesh(R, r, nu, nv), { name: 'klein' });
   fn.importSurface = (filename, data, options) => {
     const { mesh, report } = importMesh(filename, data, options);
     return { surface: Surface.fromMesh(mesh, { name: filename }), mesh, report };
@@ -120,6 +131,8 @@ export function manifoldAddon(p5, fn, lifecycles) {
       this.sketch = sketch;
       this.customLabel = options.customLabel ?? null;
       this._settings = surfaceSettings(options.style ?? {}, P5_DEFAULT_STYLE);
+      // Shading: faces bending less than this many degrees share smooth normals (false = faceted).
+      this._smoothAngle = options.smooth === false ? 0 : Number.isFinite(options.smooth) ? options.smooth : 35;
       if (this._settings.faces.source === 'custom' && !this.customLabel) {
         throw new Error('This surface view has no demo colour provider');
       }
@@ -288,9 +301,15 @@ export function manifoldAddon(p5, fn, lifecycles) {
       throw new Error('Demo face colours must contain finite RGBA per triangle corner (alpha in [0,1])');
     }
 
-    createPlacement(options) {
+    // Where the decal sits and how it is oriented. With no ray, aim through pixel (x, y) (default:
+    // the canvas centre) with the heading along screen-right, so decals are upright on screen.
+    // Pass { origin, direction, heading } to choose an explicit ray instead.
+    createPlacement({ x, y, scale = 1, ...ray } = {}) {
       this.assertActive();
-      return SurfacePlacement.fromRay(this.surface, options);
+      if (ray.origin) return SurfacePlacement.fromRay(this.surface, { scale, ...ray });
+      const p = this.sketch;
+      const view = this.pickRay(x ?? p.width / 2, y ?? p.height / 2);
+      return SurfacePlacement.fromRay(this.surface, { origin: view.origin, direction: view.direction, heading: view.right, scale });
     }
 
     // PeasyCam-style orbiting: drag always follows the pointer (no up-vector flip at the
@@ -344,7 +363,7 @@ export function manifoldAddon(p5, fn, lifecycles) {
       if (!(placement instanceof SurfacePlacement) || placement.surface !== this.surface) {
         throw new Error('Placement belongs to a different surface');
       }
-      return placement.frame;
+      return p5Frame(placement.frame);
     }
 
     pickRay(px = this.sketch.mouseX, py = this.sketch.mouseY) {
@@ -421,7 +440,7 @@ export function manifoldAddon(p5, fn, lifecycles) {
       if (typeof stroke !== 'string' || !/^#[\da-f]{6}$/i.test(stroke) || !Number.isFinite(strokeWidth) || strokeWidth <= 0) {
         throw new Error('Contour style requires a hex stroke and positive surface-unit width');
       }
-      const frame = inputFrame ? validatedFrame(this.surface, inputFrame) : this.placementFrame(placement);
+      const frame = inputFrame ? p5Frame(validatedFrame(this.surface, inputFrame)) : this.placementFrame(placement);
       if (['turtle', 'exp', 'fermi', 'projection'].includes(mode)) {
         const result = imprintContours(this.surface, frame, contours, { mode, lift });
         this.drawSegments(result.segments, { stroke, strokeWidth, opacity });
@@ -720,6 +739,34 @@ export function manifoldAddon(p5, fn, lifecycles) {
       }
     }
 
+    // Per-corner normals: average the normals of the faces around a vertex that bend by less than
+    // `smooth` degrees, so curved surfaces shade smoothly while cube/dodecahedron edges stay crisp.
+    _cornerNormals() {
+      const faces = this.surface.faces;
+      const out = new Float32Array(faces.length * 9);
+      const cosLimit = this._smoothAngle > 0 ? Math.cos((this._smoothAngle * Math.PI) / 180) : 2;
+      const around = new Map();
+      faces.forEach((face, f) => face.vidx.forEach((v) => (around.get(v) ?? around.set(v, []).get(v)).push(f)));
+      faces.forEach((face, f) => {
+        face.vidx.forEach((v, k) => {
+          let x = face.n[0], y = face.n[1], z = face.n[2];
+          if (cosLimit <= 1) {
+            x = y = z = 0;
+            for (const g of around.get(v)) {
+              const n = faces[g].n;
+              if (n[0] * face.n[0] + n[1] * face.n[1] + n[2] * face.n[2] < cosLimit) continue;
+              x += n[0] * faces[g].area;
+              y += n[1] * faces[g].area;
+              z += n[2] * faces[g].area;
+            }
+          }
+          const len = Math.hypot(x, y, z) || 1;
+          out.set([x / len, y / len, z / len], (f * 3 + k) * 3);
+        });
+      });
+      return out;
+    }
+
     _ensureFaceGeometry() {
       const p = this.sketch;
       this._patchRendererBuffers();
@@ -729,19 +776,15 @@ export function manifoldAddon(p5, fn, lifecycles) {
         const F = this.surface.faces.length;
         const V = F * 3;
         const posArr = new Float32Array(V * 3);
-        const normArr = new Float32Array(V * 3);
+        const normArr = this._cornerNormals();
         for (let f = 0; f < F; f++) {
           const face = this.surface.faces[f];
-          const nx = face.n[0], ny = face.n[1], nz = face.n[2];
           for (let k = 0; k < 3; k++) {
             const v = face.verts3[k];
             const o = (f * 3 + k) * 3;
             posArr[o] = v[0];
             posArr[o + 1] = v[1];
             posArr[o + 2] = v[2];
-            normArr[o] = nx;
-            normArr[o + 1] = ny;
-            normArr[o + 2] = nz;
           }
         }
         geom.vertices = { length: V, _flatFloat32: posArr };
