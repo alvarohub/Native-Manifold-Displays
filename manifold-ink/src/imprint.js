@@ -57,11 +57,20 @@ export function translateFrame(surface, frame, dx, dy) {
   const { dir, len } = frameVector(frame, dx, dy);
   if (len === 0) return frame;
   const r = surface.trace(frame.anchor, dir, len);
+  const hand = (frame.hand ?? 1) * handOf(r.M);
+  let heading;
+  if (r.events.some((e) => e.type === 'boundary')) {
+    const cosA = dir[0] * frame.heading[0] + dir[1] * frame.heading[1];
+    const sinA = (frame.hand ?? 1) * (dir[0] * frame.heading[1] - dir[1] * frame.heading[0]);
+    heading = norm2([r.dir[0] * cosA - hand * r.dir[1] * sinA, r.dir[1] * cosA + hand * r.dir[0] * sinA]);
+  } else {
+    heading = norm2(apply2(r.M, frame.heading));
+  }
   return {
     anchor: r.end,
-    heading: norm2(apply2(r.M, frame.heading)),
+    heading,
     scale: frame.scale,
-    hand: (frame.hand ?? 1) * handOf(r.M),
+    hand,
   };
 }
 

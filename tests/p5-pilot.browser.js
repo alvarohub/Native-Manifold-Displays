@@ -1,5 +1,5 @@
 // Run from demos/p5-pilot/: await (await import('/tests/p5-pilot.browser.js')).runP5PilotTests()
-import p5 from 'p5';
+import p5 from '../demos/p5js/shared/p5Loader.js';
 import { manifoldAddon } from '../p5-manifold/index.js';
 import { Surface, cubeMesh } from '../manifold-core/index.js';
 import { frameFromPoint } from '../manifold-ink/index.js';

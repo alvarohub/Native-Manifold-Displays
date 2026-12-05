@@ -32,3 +32,4 @@ export {
 export { VertexField, FaceField, vertexNeighbours } from './src/fields.js';
 export { raycast } from './src/raycast.js';
 export { edgePath, surfaceConnection } from './src/surfacePath.js';
+export { Sequence, Band, SCALES, SCALE_NAMES, NOTE_NAMES } from './src/sequencer.js';

@@ -1,7 +1,7 @@
 import { assert, near, nearVec } from './assert.mjs';
 import { Surface, cubeMesh, planeMesh, mobiusBandMesh } from '../manifold-core/index.js';
-import { frameFromPoint, rectContour, imprintTurtle, traceTurtle } from '../manifold-ink/index.js';
-import { ManifoldCanvas } from '../manifold-canvas/index.js';
+import { frameFromPoint, rectContour, circleContour, imprintTurtle, traceTurtle } from '../manifold-ink/index.js';
+import { ManifoldCanvas, imprintContours, unprojectRay } from '../manifold-canvas/index.js';
 import { manifoldAddon } from '../p5-manifold/index.js';
 
 const setup = () => {
@@ -117,5 +117,63 @@ export const tests = {
     assert(otherA.disposed && !b.disposed, 'remove disposes only canvases owned by that sketch');
     hooks.remove.call(sketchB);
     assert(b.disposed, 'all owners can be removed independently');
+  },
+
+  'p5 addon Phase 2: surface catalog, SurfaceView coloring, 3D raycast picking, and contour imprint modes'() {
+    const fn = {}, hooks = {};
+    manifoldAddon({ VERSION: '2.3.4' }, fn, hooks);
+    for (const [builder, args, minFaces] of [
+      ['cubeSurface', [2], 12],
+      ['torusSurface', [1.2, 0.4, 24, 12], 576],
+      ['icosphereSurface', [2, 1.2], 320],
+      ['tetrahedronSurface', [1.1], 4],
+      ['dodecahedronSurface', [1.2], 36],
+      ['stellatedDodecahedronSurface', [1.2], 60],
+      ['twistedTriTorusSurface', [1.2, 0.45, 24, 3, 1], 432],
+      ['mobiusSurface', [1.2, 0.6, 32, 4], 256],
+      ['paperMobiusSurface', [7, 0.6, 32], 64],
+    ]) {
+      const s = fn[builder](...args);
+      assert(s.faces.length === minFaces, `${builder} produces ${minFaces} faces`);
+    }
+
+    const f = Math.sqrt(3), nearP = 0.1, farP = 100;
+    const mockSketch = {
+      width: 200,
+      height: 200,
+      mouseX: 100,
+      mouseY: 100,
+      _renderer: {
+        isP3D: true,
+        uMVMatrix: { mat4: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -5, 1] },
+        uPMatrix: {
+          mat4: [f, 0, 0, 0, 0, f, 0, 0, 0, 0, (farP + nearP) / (nearP - farP), -1, 0, 0, (2 * farP * nearP) / (nearP - farP), 0],
+        },
+      },
+    };
+    const cube = fn.cubeSurface(2);
+    const display = fn.createManifoldCanvas.call(mockSketch, cube, {
+      customLabel: 'Life cell states',
+      style: { faces: { source: 'K' } },
+    });
+    assert(display.legend('faces').colors.length === 17, 'K legend returned');
+    display.setFaceColors(Array.from({ length: cube.faces.length }, () => '#ff8800'));
+    display.setOptions({ faces: { source: 'custom' } });
+    assert(display.settings.faces.source === 'custom', 'custom face source active');
+
+    const hit = display.pick(100, 100);
+    assert(hit && Number.isFinite(hit.faceIndex) && Math.abs(hit.point[2] - 1) < 1e-6, 'center pick hits front +z cube face');
+    assert(display.pick(2, 2) === null, 'corner ray misses cube');
+
+    const sphere = fn.icosphereSurface(3, 1.2);
+    const sFrame = frameFromPoint(sphere, sphere.centroid(0), [1, 0, 0], 0.5);
+    const circle = [circleContour(0.4, 64)];
+    const turtleRes = imprintContours(sphere, sFrame, circle, { mode: 'turtle' });
+    const expRes = imprintContours(sphere, sFrame, circle, { mode: 'exp' });
+    const fermiRes = imprintContours(sphere, sFrame, circle, { mode: 'fermi' });
+    assert(turtleRes.gaps.length === 1 && turtleRes.meanGap > 1e-3, 'turtle circle on sphere reports positive closure gap');
+    assert(expRes.gaps.length === 0 && expRes.segments.length === 64, 'exp circle closes');
+    assert(fermiRes.gaps.length === 0 && fermiRes.segments.length === 64, 'fermi circle closes');
+    hooks.remove.call(mockSketch);
   },
 };

@@ -83,6 +83,17 @@ See [the motivation and adapter strategy](docs/LIBRARY_PLAN.md#21-motivation-the
   Neither mode promises classic Conway gliders. Updates run on the CPU;
   rendering uses WebGL. See [asset provenance](docs/REFERENCES.md#sample-mesh-stanford-bunny).
 - Projects that will build on this library (each in its own repo): `docs/PROJECTS_USING_THE_LIBRARY.md`.
+- `demos/threeJS/video/` — **Live Video & Image Imprint**: live webcam, video/image
+  files, or animated procedural feeds texture-mapped onto any surface as a movable
+  geodesic decal, a parallel-transported filmstrip with per-tile time delay, or a
+  continuous ribbon wrapped around quad-grid bands. Sliding around a Möbius band
+  flips the feed's chirality (`hand +1 ↔ −1`), shown live in the preview badge.
+  Open `http://localhost:8001/demos/threeJS/video/`.
+- `vendor/` — pinned local copies of all runtime dependencies (three.js 0.160.0 with
+  the `lines/` addons, p5 2.3.4 ESM, opentype.js 1.3.4), and `demos/assets/fonts/`
+  (Shrikhand, Pacifico, Archivo Black, Chewy). Every demo loads the **CDN by default**
+  and automatically falls back to these local copies when the network is unavailable
+  (see `demos/shared/libLoader.js`), so the demos work fully offline too.
 - `tests/` — `node tests/run.mjs` (Node selftests + the lab selftest).
 - `firmware-lib/` — the hardware display layer (`cube_display`): virtual
   layered displays, LED/emitter mapping, and cube topology with precomputed
@@ -308,6 +319,10 @@ different renderer without a p5 buffer. No p5 or DOM code enters `manifold-canva
   This folds isometrically across cube creases away from corners; it is not
   a global UV atlas, a general curved-surface flattening or a shortest-path map.
   A torus patch generally needs projection instead.
+- **`mode:'geodesic'`:** the same intrinsic unfolding without the cone/boundary/
+  single-sheet checks — the patch clips to whatever the geodesic disk around the
+  anchor covers. Wraps live video around curved or open supports (torus, Möbius
+  band, bunny) with distortion concentrated at curvature vertices.
 - **`mode:'projection'`:** orthogonally project a local tangent-plane rectangle
   onto nearby, consistently facing source triangles. `depth` is the maximum
   absolute normal offset from that plane (default half the width). Width,

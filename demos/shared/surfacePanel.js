@@ -23,7 +23,7 @@ export function surfacePanel(fieldset, view) {
   fieldset.appendChild(host);
   const groups = {};
   const cleanups = [];
-  for (const [part, title] of [['faces', 'Faces'], ['edges', 'Edges'], ['vertices', 'Vertices']]) {
+  for (const [part, title] of [['faces', 'Faces'], ['edges', 'Edges'], ['vertices', 'Vertices'], ['lights', 'Spotlights']]) {
     const section = document.createElement('div');
     section.dataset.representation = part;
     host.appendChild(section);
@@ -83,6 +83,17 @@ export function surfacePanel(fieldset, view) {
       note.className = 'surface-legend';
       note.textContent = 'Feature mode hides angles at/below the threshold; fade rises above it. Boundary/nonmanifold edges stay visible (grey in angle-colour mode).';
       section.appendChild(note);
+    } else if (part === 'lights') {
+      const countRow = option('count', 'Spotlights', { 1: '1 (key light)', 2: '2 (key + cool fill)', 3: '3 (key + fill + rim)' });
+      const countSelect = controls.count;
+      // Convert string option to integer for surfaceSettings validation
+      countSelect.replaceWith(countSelect.cloneNode(true));
+      controls.count = countRow.querySelector('select');
+      controls.count.addEventListener('change', () => view.setOptions({ lights: { count: Number(controls.count.value) } }));
+      range('intensity', 'Intensity', 0, 3, 0.05, '×');
+      range('angle', 'Cone angle', 15, 90, 1, '°');
+      range('azimuth', 'Azimuth', -180, 180, 2, '°');
+      range('ambient', 'Ambient', 0, 1.5, 0.05, '×');
     } else {
       option('source', 'Colour source', part === 'faces'
         ? { ...FACE_SOURCES, ...(view.customLabel ? { custom: view.customLabel } : {}) } : VERTEX_SOURCES);
@@ -139,13 +150,15 @@ export function surfacePanel(fieldset, view) {
       group.opacity.value = values.opacity;
       if (group.width) group.width.value = values.width;
       group.style.syncPreview();
-      for (const key of ['source', 'map', 'mode', 'angle', 'fade', 'size']) {
+      for (const key of ['source', 'map', 'mode', 'angle', 'fade', 'size', 'count', 'intensity', 'azimuth', 'ambient']) {
         if (controls[key]) controls[key].value = values[key];
         const info = controls[`${key}Label`];
         if (info) info.caption.textContent = `${info.label}: ${values[key]}${info.suffix}`;
       }
       if (part === 'edges') {
         controls.angle.disabled = controls.fade.disabled = values.mode === 'all';
+      } else if (part === 'lights') {
+        controls.count.disabled = controls.intensity.disabled = controls.angle.disabled = controls.azimuth.disabled = !values.visible;
       } else {
         const scalar = !['plain', 'custom'].includes(values.source);
         controls.mapRow.hidden = controls.rangeRow.hidden = !scalar;

@@ -534,6 +534,78 @@ export function dodecahedronMesh(radius = 1) {
   return { positions, triangles };
 }
 
+// Small stellated dodecahedron (Kepler–Poinsot boundary manifold): each regular pentagonal face of a
+// dodecahedron is raised to a 5-sided golden-triangle pyramid (V = 32, E = 90, F = 60, χ = 2).
+export function stellatedDodecahedronMesh(radius = 1.2) {
+  const base = dodecahedronMesh(1);
+  const positions = base.positions.map((p) => [...p]);
+  const triangles = [];
+  const phi = (1 + Math.sqrt(5)) / 2;
+  for (let f = 0; f < 36; f += 3) {
+    const ring = [
+      base.triangles[f][0],
+      base.triangles[f][1],
+      base.triangles[f][2],
+      base.triangles[f + 1][2],
+      base.triangles[f + 2][2],
+    ];
+    const center = scl3(ring.map((i) => positions[i]).reduce(add3, [0, 0, 0]), 1 / 5);
+    const normal = norm3(center);
+    const edgeLen = len3(sub3(positions[ring[1]], positions[ring[0]]));
+    const R5 = len3(sub3(positions[ring[0]], center));
+    const h = Math.sqrt(Math.max(0, (phi * edgeLen) ** 2 - R5 ** 2));
+    const apex = positions.length;
+    positions.push(add3(center, scl3(normal, h)));
+    for (let k = 0; k < 5; k++) triangles.push([ring[k], ring[(k + 1) % 5], apex]);
+  }
+  return normalizeMesh({ positions, triangles }, radius);
+}
+
+// Triangular-section torus with a twist (umbilic torus / bracelet): an equilateral triangle cross-section
+// of circumradius `r` swept around a circle of radius `R`, rotated by `thirdTwists` third-turns (120° each)
+// per revolution so the 3 flat sides and 3 ridges join into a single continuous spiraling band (closed, χ = 0).
+export function twistedTriTorusMesh(R = 1.25, r = 0.48, nu = 72, nvPerSide = 6, thirdTwists = 1) {
+  const nv = 3 * nvPerSide;
+  const corners = [0, 1, 2].map((k) => {
+    const a = (2 * Math.PI * k) / 3;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
+  const positions = [];
+  for (let i = 0; i < nu; i++) {
+    const u = (2 * Math.PI * i) / nu;
+    const cu = Math.cos(u);
+    const su = Math.sin(u);
+    const twist = (thirdTwists * u) / 3;
+    const ct = Math.cos(twist);
+    const st = Math.sin(twist);
+    for (let side = 0; side < 3; side++) {
+      const A = corners[side];
+      const B = corners[(side + 1) % 3];
+      for (let s = 0; s < nvPerSide; s++) {
+        const t = s / nvPerSide;
+        const px = A[0] + (B[0] - A[0]) * t;
+        const py = A[1] + (B[1] - A[1]) * t;
+        const rad = px * ct - py * st;
+        const z = px * st + py * ct;
+        positions.push([(R + rad) * cu, (R + rad) * su, z]);
+      }
+    }
+  }
+  const shift = (((thirdTwists * nvPerSide) % nv) + nv) % nv;
+  const id = (i, j) => {
+    const jj = ((j % nv) + nv) % nv;
+    if (i < nu) return i * nv + jj;
+    return (jj + shift) % nv;
+  };
+  const triangles = [];
+  for (let i = 0; i < nu; i++) {
+    for (let j = 0; j < nv; j++) {
+      triangles.push([id(i, j), id(i + 1, j), id(i + 1, j + 1)], [id(i, j), id(i + 1, j + 1), id(i, j + 1)]);
+    }
+  }
+  return { positions, triangles };
+}
+
 // Möbius band: strip of width w around a circle of radius R with `halfTwists` half-turns (1 = Möbius,
 // non-orientable with one boundary; 0 = cylinder; 2 = orientable twisted annulus). Open surface.
 // Not developable: K ≈ −1/(4R²) on the centreline (a flat paper band is a different embedding, Sadowsky 1930).
@@ -563,46 +635,236 @@ export function mobiusBandMesh(R = 1.0, w = 0.5, nu = 96, nv = 8, halfTwists = 1
   return { positions, triangles };
 }
 
-// Paper (developable) Möbius band: a flat L × w strip, one row of nu rectangles folded only along their
-// diagonals (discrete rulings), glued with a half twist. Built by relaxing the standard band until every edge
-// has its planar length, i.e. an isometric embedding of the flat strip (discrete Sadowsky band, Sadowsky 1930;
-// Starostin & van der Heijden 2007). Here lines parallel to the rim ARE geodesics and loop (needs L/w > √3).
-// Intrinsically exact but extrinsically PLEATED: it can only fold along its fixed diagonals, while a smooth paper
-// band needs tilting rulings (see experiments/paper-mobius).
-export function paperMobiusMesh(L = 7, w = 0.6, nu = 64, { tol = 1e-10, maxIterations = 200000 } = {}) {
-  const base = mobiusBandMesh(L / (2 * Math.PI), w, nu, 1, 1);
-  const h = L / nu;
-  const id = (i, j) => (i < nu ? i * 2 + j : 1 - j);
-  const edges = [];
+// Elastic / paper-ribbon Möbius band (ported from MoebiusHumanEqualizer/moebiusElasticPamelBand_5):
+// A vertical spoke uz = (0, 0, w/2) is rotated by rotateY(u/2) then rotateZ(u) around a circle of radius R,
+// then relaxed by keeping spoke and diagonal rest lengths while pulling the rim edges taut under short-range
+// vertex repulsion. This tilts the spokes along the tangent and eliminates the flat radial flare without corrugation.
+export function elasticMobiusMesh(R = 1.5, w = 0.8, nu = 96, nv = 8, { iterations = 150, radius = 1.3 } = {}) {
+  const P = [];
   for (let i = 0; i < nu; i++) {
-    const A = [i, 0];
-    const B = [i + 1, 0];
-    const C = [i + 1, 1];
-    const D = [i, 1];
-    for (const [p, q] of [[A, B], [B, C], [A, C], ...(i === 0 ? [[D, A]] : []), [C, D]]) {
-      edges.push([id(...p), id(...q), Math.hypot((q[0] - p[0]) * h, (q[1] - p[1]) * w)]);
+    const angle = (2 * Math.PI * i) / nu;
+    const angleTwist = (Math.PI * i) / nu;
+    const ux = (w / 2) * Math.sin(angleTwist) * Math.cos(angle);
+    const uy = (w / 2) * Math.sin(angleTwist) * Math.sin(angle);
+    const uz = (w / 2) * Math.cos(angleTwist);
+    const cx = R * Math.cos(angle);
+    const cy = R * Math.sin(angle);
+    P.push([cx + ux, cy + uy, uz], [cx - ux, cy - uy, -uz]);
+  }
+  const springs = [];
+  for (let i = 0; i < nu; i++) {
+    const p1 = 2 * i;
+    const p2 = 2 * i + 1;
+    const p3 = i + 1 < nu ? 2 * (i + 1) : 1;
+    const p4 = i + 1 < nu ? 2 * (i + 1) + 1 : 0;
+    const dDiag = len3(sub3(P[p3], P[p2]));
+    springs.push([p1, p2, w, 0.5], [p2, p3, dDiag, 0.5], [p3, p1, 0, 0.5], [p2, p4, 0, 0.5]);
+  }
+  const repRadius = w / 2;
+  const repScale = (2 * Math.PI * R) / nu;
+  for (let it = 0; it < iterations; it++) {
+    for (let i = 0; i < P.length; i++) {
+      for (let j = i + 1; j < P.length; j++) {
+        const d = sub3(P[j], P[i]);
+        const l = len3(d);
+        if (l > 0 && l < repRadius) {
+          const f = (0.12 * repScale * (1 - l / repRadius)) / l;
+          for (let k = 0; k < 3; k++) {
+            P[i][k] -= f * d[k];
+            P[j][k] += f * d[k];
+          }
+        }
+      }
+    }
+    for (const [a, b, rest, k] of springs) {
+      const d = sub3(P[b], P[a]);
+      const l = len3(d) || 1;
+      const delta = ((l - rest) / l) * 0.5 * k;
+      for (let c = 0; c < 3; c++) {
+        P[a][c] += delta * d[c];
+        P[b][c] -= delta * d[c];
+      }
     }
   }
-  const P = base.positions.map((p) => [...p]);
-  let err = Infinity;
-  for (let it = 0; it < maxIterations && err > tol; it++) {
-    err = 0;
-    for (const [a, b, L0] of edges) {
-      const dx = P[b][0] - P[a][0];
-      const dy = P[b][1] - P[a][1];
-      const dz = P[b][2] - P[a][2];
-      const len = Math.hypot(dx, dy, dz);
-      const c = (len - L0) / len / 2;
-      err = Math.max(err, Math.abs(len - L0) / L0);
-      P[a][0] += c * dx;
-      P[a][1] += c * dy;
-      P[a][2] += c * dz;
-      P[b][0] -= c * dx;
-      P[b][1] -= c * dy;
-      P[b][2] -= c * dz;
+  const positions = [];
+  for (let i = 0; i < nu; i++) {
+    const bot = P[2 * i + 1];
+    const top = P[2 * i];
+    for (let j = 0; j <= nv; j++) {
+      const t = j / nv;
+      positions.push([
+        bot[0] + (top[0] - bot[0]) * t,
+        bot[1] + (top[1] - bot[1]) * t,
+        bot[2] + (top[2] - bot[2]) * t,
+      ]);
     }
   }
-  return { positions: P, triangles: base.triangles, isometryError: err };
+  const cols = nv + 1;
+  const id = (i, j) => (i < nu ? i * cols + j : nv - j);
+  const triangles = [];
+  for (let i = 0; i < nu; i++) {
+    for (let j = 0; j < nv; j++) {
+      triangles.push([id(i, j), id(i + 1, j), id(i + 1, j + 1)], [id(i, j), id(i + 1, j + 1), id(i, j + 1)]);
+    }
+  }
+  const mesh = { positions, triangles };
+  return radius > 0 ? normalizeMesh(mesh, radius) : mesh;
+}
+
+function rotAxis3(v, k, theta) {
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const d = dot3(v, k);
+  const cr = cross3(k, v);
+  return [
+    v[0] * c + cr[0] * s + k[0] * d * (1 - c),
+    v[1] * c + cr[1] * s + k[1] * d * (1 - c),
+    v[2] * c + cr[2] * s + k[2] * d * (1 - c),
+  ];
+}
+
+// Paper (developable) Möbius band: an exact isometric embedding of a flat L × w strip swept by a tilted
+// ruling/spoke along a Darboux-integrated midline (κ_g = 0, Wunderlich 1962 / Sadowsky 1930).
+// Every quad is strictly planar and isometric to the flat strip; lines parallel to the rim are geodesics and loop.
+export function paperMobiusMesh(L = 7, w = 0.6, nu = 64, { nv = 1 } = {}) {
+  const h = (2 * Math.PI) / nu;
+  const half = Math.floor(nu / 2);
+  const etaAt = (i, b1, b2) => {
+    if (i <= 1 || i >= nu - 1) return 0;
+    const u = (2 * Math.PI * i) / nu;
+    return b1 * Math.sin(u / 2) + b2 * Math.sin(1.5 * u);
+  };
+  const evalHalf = ([a1, a2, b1, b2]) => {
+    let T = [0, -1, 0];
+    let B = [0, 0, 1];
+    let N = [-1, 0, 0];
+    let C = [0, 0, 0];
+    for (let k = 0; k <= half; k++) {
+      const i = half + k;
+      const u = (2 * Math.PI * i) / nu;
+      const eta = etaAt(i, b1, b2);
+      const kn = a1 * Math.sin(u / 2) + a2 * Math.sin(1.5 * u);
+      const omega = add3(B, scl3(T, eta));
+      const len = len3(omega);
+      const axis = scl3(omega, 1 / len);
+      const weight = k === 0 || k === half ? 0.5 : 1.0;
+      const theta = weight * h * kn * len;
+      T = rotAxis3(T, axis, theta);
+      B = rotAxis3(B, axis, theta);
+      N = rotAxis3(N, axis, theta);
+      if (k < half) C = add3(C, scl3(T, h));
+    }
+    return { res: [C[1], C[2], T[0], N[0]], T, B, N };
+  };
+  let p = [1.667129, 1.198172, 0.361624, -0.789073];
+  let lam = 1e-6;
+  for (let it = 0; it < 25; it++) {
+    const { res: r } = evalHalf(p);
+    const err = Math.hypot(...r);
+    if (err < 1e-14) break;
+    const n = 4;
+    const eps = 1e-8;
+    const J = Array.from({ length: n }, () => new Float64Array(n));
+    for (let j = 0; j < n; j++) {
+      const p2 = [...p];
+      p2[j] += eps;
+      const { res: r2 } = evalHalf(p2);
+      for (let i = 0; i < n; i++) J[i][j] = (r2[i] - r[i]) / eps;
+    }
+    const A = Array.from({ length: n }, (_, i) =>
+      Array.from({ length: n + 1 }, (_, j) => {
+        if (j === n) return -r.reduce((s, v, k) => s + J[k][i] * v, 0);
+        let s = i === j ? lam : 0;
+        for (let k = 0; k < n; k++) s += J[k][i] * J[k][j];
+        return s;
+      }),
+    );
+    for (let i = 0; i < n; i++) {
+      let piv = i;
+      for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[piv][i])) piv = k;
+      [A[i], A[piv]] = [A[piv], A[i]];
+      for (let k = i + 1; k < n; k++) {
+        const fac = A[k][i] / A[i][i];
+        for (let j = i; j <= n; j++) A[k][j] -= fac * A[i][j];
+      }
+    }
+    const dp = new Float64Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      let s = A[i][n];
+      for (let j = i + 1; j < n; j++) s -= A[i][j] * dp[j];
+      dp[i] = s / A[i][i];
+    }
+    const pNext = p.map((v, j) => v + dp[j]);
+    if (Math.hypot(...evalHalf(pNext).res) < err) {
+      p = pNext;
+      lam *= 0.2;
+    } else lam *= 5;
+  }
+  const end = evalHalf(p);
+  const [a1, a2, b1, b2] = p;
+  const ds = L / nu;
+  let T = [...end.T];
+  let B = scl3(end.B, -1);
+  let N = scl3(end.N, -1);
+  let C = [0, 0, 0];
+  const positions = [];
+  for (let i = 0; i < nu; i++) {
+    const u = (2 * Math.PI * i) / nu;
+    const eta = etaAt(i, b1, b2);
+    const kn = a1 * Math.sin(u / 2) + a2 * Math.sin(1.5 * u);
+    const omega = add3(B, scl3(T, eta));
+    const len = len3(omega);
+    const axis = scl3(omega, 1 / len);
+    const theta = h * kn * len;
+    T = rotAxis3(T, axis, theta);
+    B = rotAxis3(B, axis, theta);
+    N = rotAxis3(N, axis, theta);
+    const spoke = add3(B, scl3(T, eta));
+    for (let j = 0; j <= nv; j++) {
+      const v = -w / 2 + (w * j) / nv;
+      positions.push(add3(C, scl3(spoke, v)));
+    }
+    C = add3(C, scl3(T, ds));
+  }
+  const mean = positions.reduce((a, q) => add3(a, q), [0, 0, 0]).map((v) => v / positions.length);
+  for (const q of positions) {
+    q[0] -= mean[0];
+    q[1] -= mean[1];
+    q[2] -= mean[2];
+  }
+  const cols = nv + 1;
+  const id = (i, j) => (i < nu ? i * cols + j : nv - j);
+  const triangles = [];
+  let maxErr = 0;
+  for (let i = 0; i < nu; i++) {
+    const eta0 = etaAt(i, b1, b2);
+    const eta1 = etaAt(i + 1, b1, b2);
+    for (let j = 0; j < nv; j++) {
+      const v0 = -w / 2 + (w * j) / nv;
+      const v1 = -w / 2 + (w * (j + 1)) / nv;
+      const flat = [
+        [i * ds + v0 * eta0, v0],
+        [(i + 1) * ds + v0 * eta1, v0],
+        [(i + 1) * ds + v1 * eta1, v1],
+        [i * ds + v1 * eta0, v1],
+      ];
+      const idx = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
+      for (const [a, b] of [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 0],
+        [0, 2],
+        [1, 3],
+      ]) {
+        const d3 = len3(sub3(positions[idx[a]], positions[idx[b]]));
+        const d2 = Math.hypot(flat[a][0] - flat[b][0], flat[a][1] - flat[b][1]);
+        maxErr = Math.max(maxErr, Math.abs(d3 - d2) / d2);
+      }
+      triangles.push([idx[0], idx[1], idx[2]], [idx[0], idx[2], idx[3]]);
+    }
+  }
+  return { positions, triangles, isometryError: maxErr };
 }
 
 // Figure-8 immersion of the Klein bottle: a closed NON-ORIENTABLE surface (χ = 0, self-intersecting in 3D).

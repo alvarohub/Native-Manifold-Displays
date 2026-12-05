@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { assert, near } from './assert.mjs';
 import { MESHES } from '../demos/shared/meshes.js';
-import { buildLifeSurface, cellBorderEdges } from '../demos/life/surfaces.js';
-import { lifeStep, parseRule } from '../demos/life/life.js';
+import { buildLifeSurface, cellBorderEdges, buildCellRails } from '../demos/shared/surfaces.js';
+import { lifeStep, parseRule } from '../demos/shared/life.js';
 import { importMesh, writeBinarySTL, Surface, cellAdjacency, planeMesh } from '../manifold-core/index.js';
 
 const bunnyOBJ = readFileSync(new URL('../demos/assets/bunny.obj', import.meta.url), 'utf8');
@@ -120,14 +120,26 @@ export const tests = {
   },
 
   'demo meshes: original Life grids retain dimensions and quad pairing at both slider maximums'() {
-    for (const key of ['mobius', 'cylinder', 'torus', 'klein', 'cube', 'plane']) {
+    for (const key of ['mobius', 'cylinder', 'torus', 'twistedTriTorus', 'kleinGrid', 'cube', 'plane']) {
       const { mesh, dims, cellOf } = buildLifeSurface(key, 128, 128);
-      const count = key === 'cube' ? 6 * 13 * 13 : 128 * 128;
+      const count = key === 'cube' ? 6 * 13 * 13 : key === 'twistedTriTorus' ? 128 * 129 : 128 * 128;
       assert(dims[0] * dims[1] === count, `${key}: expected dimensions`);
       assert(mesh.triangles.length === 2 * count, `${key}: two triangles per quad`);
       assert(cellOf.every((c, t) => c === t >> 1), `${key}: preserved pairing`);
       assert(cellAdjacency(mesh, cellOf).length === count, `${key}: all cells have adjacency entries`);
     }
+  },
+
+  'demo meshes: stellated dodecahedron, twisted triangular torus, and fixed-res icosphere'() {
+    assert(MESHES.icosphere.fixedResolution && MESHES.icosphere.build().triangles.length === 20480, 'icosphere subdiv 5');
+    const sd = MESHES.stellated.build();
+    const sdSurface = Surface.fromMesh(sd);
+    assert(sd.positions.length === 32 && sd.triangles.length === 60 && sdSurface.boundaryEdges === 0, 'stellated topology');
+    near(sdSurface.totalDeficit(), 4 * Math.PI, 1e-9, 'stellated Gauss-Bonnet');
+    const tt = MESHES.twistedTriTorus.build(1);
+    const ttSurface = Surface.fromMesh(tt);
+    assert(ttSurface.boundaryEdges === 0 && ttSurface.eulerCharacteristic() === 0, 'twistedTriTorus genus 1');
+    near(ttSurface.totalDeficit(), 0, 1e-9, 'twistedTriTorus Gauss-Bonnet');
   },
 
   'demo meshes: imported layouts and borders do not assume consecutive triangle pairs'() {
@@ -136,9 +148,28 @@ export const tests = {
     assert(custom.dims === null && custom.cellOf.join(',') === '0,1', 'custom triangles are individual cells');
     assert(cellBorderEdges(mesh, custom.cellOf).length === 5, 'triangle diagonal included, no duplicate edges');
     assert(cellBorderEdges(mesh, [0, 0]).length === 4, 'quad internal diagonal excluded');
-    for (const key of ['icosphere', 'mobiusPaper', 'mobius3', 'tetra']) {
+    for (const key of ['icosphere', 'stellated', 'mobiusPaper', 'mobius3', 'tetra']) {
       const layout = buildLifeSurface(key, 80, 14);
       assert(layout.dims === null && layout.cellOf.every((c, t) => c === t), `${key}: triangle fallback`);
     }
+    const nu = 48, nv = 8;
+    const mob = buildLifeSurface('mobius', nu, nv);
+    const rails = buildCellRails(mob.mesh, mob.cellOf);
+    let cell = 1, inSide = 3, outSide = 1;
+    for (let step = 0; step < nu; step++) {
+      const exit = rails[cell].sides[outSide];
+      assert(exit.nextCell >= 0, 'Möbius seam is not treated as a boundary');
+      cell = exit.nextCell;
+      inSide = exit.nextSide;
+      outSide = (inSide + 2) % 4;
+    }
+    assert(cell === nv - 1 - 1, 'after 1 tour on Möbius band, railed head is in the mirrored lane');
+    for (let step = 0; step < nu; step++) {
+      const exit = rails[cell].sides[outSide];
+      cell = exit.nextCell;
+      inSide = exit.nextSide;
+      outSide = (inSide + 2) % 4;
+    }
+    assert(cell === 1 && outSide === 1, 'after 2 tours on Möbius band, railed head returns home');
   },
 };

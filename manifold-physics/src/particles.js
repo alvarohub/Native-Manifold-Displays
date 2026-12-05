@@ -183,10 +183,18 @@ export class ParticleSystem {
     const buckets = this.buckets ?? this.bucketByFace();
     const S = this.surface;
     S.maxFaceSize ??= Math.max(...S.faces.map((f) => f.size));
-    const diskR = R + S.maxFaceSize; // one radius for all faces keeps the disk cache keys stable
+    const dense = S.faces.length > 3000;
+    const effR = dense ? Math.min(R, 1.6) : R;
+    const diskR = effR + S.maxFaceSize + (dense ? 0.18 : 0);
     for (const p of this.particles) {
-      const disk = S.develop(p.faceId, diskR);
-      const pp = disk.toPlane(p);
+      let disk = dense ? p._disk : null;
+      let pp = disk && disk.R === diskR ? disk.toPlane(p) : null;
+      if (!pp || Math.hypot(pp[0], pp[1]) > 0.18) {
+        disk = S.develop(p.faceId, diskR);
+        if (dense) p._disk = disk;
+        pp = disk.toPlane(p);
+      }
+      const sameRoot = disk.faceId === p.faceId;
       for (const fid of disk.order) {
         const arr = buckets.get(fid);
         if (!arr) continue;
@@ -196,7 +204,10 @@ export class ParticleSystem {
           const vx = qq[0] - pp[0];
           const vy = qq[1] - pp[1];
           const d = Math.hypot(vx, vy);
-          if (d <= R) callback(p, q, [vx, vy], d, disk);
+          if (d <= effR) {
+            const vec = sameRoot ? [vx, vy] : disk.toChartDir(p.faceId, [vx, vy]);
+            if (vec) callback(p, q, vec, d, disk);
+          }
         }
       }
     }

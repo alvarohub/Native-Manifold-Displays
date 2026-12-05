@@ -96,6 +96,12 @@ export function trace(surface, point, dir, length, { maxSteps = 4096 } = {}) {
       continue;
     }
     p = applyRigid(gluing, p);
+    const dst = surface.faceById(gluing.toFaceId);
+    if (dst && dst.su != null && dst.sv != null) {
+      const hu = dst.su / 2;
+      const hv = dst.sv / 2;
+      p = [Math.max(-hu, Math.min(hu, p[0])), Math.max(-hv, Math.min(hv, p[1]))];
+    }
     d = apply2(gluing.M, d);
     M = matMul2(gluing.M, M);
     crossings.push({ faceFrom: faceId, edge: hit.edge, toFace: gluing.toFaceId, toEdge: gluing.toEdge });
@@ -259,13 +265,39 @@ export class GeodesicDisk {
     const c = surface.centroid(faceId);
     const centre = [c.x, c.y];
     const root = { faceId, map: { M: I2(), t: scl2(centre, -1) } };
-    const queue = [{ ...root, dist: 0 }];
+    const heap = [{ ...root, dist: 0 }];
+    const push = (item) => {
+      heap.push(item);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p].dist <= item.dist) break;
+        heap[i] = heap[p];
+        i = p;
+      }
+      heap[i] = item;
+    };
+    const pop = () => {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length > 0) {
+        let i = 0;
+        const n = heap.length;
+        while ((i << 1) + 1 < n) {
+          let left = (i << 1) + 1;
+          const right = left + 1;
+          if (right < n && heap[right].dist < heap[left].dist) left = right;
+          if (last.dist <= heap[left].dist) break;
+          heap[i] = heap[left];
+          i = left;
+        }
+        heap[i] = last;
+      }
+      return top;
+    };
     const best = new Map([[faceId, 0]]);
-    while (queue.length) {
-      // small frontier: linear extract-min is fine
-      let bi = 0;
-      for (let i = 1; i < queue.length; i++) if (queue[i].dist < queue[bi].dist) bi = i;
-      const cur = queue.splice(bi, 1)[0];
+    while (heap.length) {
+      const cur = pop();
       if (this.maps.has(cur.faceId)) continue;
       this.maps.set(cur.faceId, cur.map);
       this.order.push(cur.faceId);
@@ -278,7 +310,7 @@ export class GeodesicDisk {
         const prev = best.get(g.toFaceId);
         if (prev !== undefined && prev <= dist) return;
         best.set(g.toFaceId, dist);
-        queue.push({ faceId: g.toFaceId, map, dist });
+        push({ faceId: g.toFaceId, map, dist });
       });
     }
   }
@@ -318,13 +350,24 @@ function polygonDistance(verts) {
 
 export function develop(surface, faceId, R) {
   surface._disks ??= new Map();
+  surface._diskEntries ??= 0;
   const key = `${faceId}:${R}`;
   let disk = surface._disks.get(key);
   if (!disk) {
     disk = new GeodesicDisk(surface, faceId, R);
     const cap = surface.maxDisks ?? 2048;
-    if (surface._disks.size >= cap) surface._disks.delete(surface._disks.keys().next().value); // evict oldest
+    const maxEntries = surface.maxDiskEntries ?? 120000;
+    while (
+      surface._disks.size > 0 &&
+      (surface._disks.size >= cap || surface._diskEntries + disk.order.length > maxEntries)
+    ) {
+      const oldestKey = surface._disks.keys().next().value;
+      const oldest = surface._disks.get(oldestKey);
+      surface._diskEntries -= oldest.order.length;
+      surface._disks.delete(oldestKey);
+    }
     surface._disks.set(key, disk);
+    surface._diskEntries += disk.order.length;
   }
   return disk;
 }

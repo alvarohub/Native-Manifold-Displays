@@ -179,8 +179,12 @@
         }
       }
     </style>
-    <script type="importmap">
-      { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+    <script src="../../demos/shared/libLoader.js"></script>
+    <script>
+      NMDLibs.boot({
+        imports: { three: [NMDLibs.CDN.three, '../../vendor/three/three.module.js'] },
+        main: './src/main.js',
+      });
     </script>
   </head>
   <body>
@@ -223,6 +227,5 @@
       <b>click</b> grid cells to arm notes · <b>drag</b> orbit · <b>wheel</b> zoom<br />
       heads read procedural colour fields, plus armed piano-roll cells
     </div>
-    <script type="module" src="./src/main.js"></script>
   </body>
 </html>

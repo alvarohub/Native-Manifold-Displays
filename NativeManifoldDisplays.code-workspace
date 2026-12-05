@@ -15,8 +15,8 @@
         "tooltip": "Run",
         "alignment": "left",
         "command": "extension.executeFile",
-        "priority": 3.5
-      }
+        "priority": 3.5,
+      },
     ],
     "MicroPython.syncButton": [
       {
@@ -24,9 +24,9 @@
         "tooltip": "sync",
         "alignment": "left",
         "command": "extension.execute",
-        "priority": 4
-      }
+        "priority": 4,
+      },
     ],
-    "liveServer.settings.port": 5501,
+    "liveServer.settings.port": 5503,
   },
 }

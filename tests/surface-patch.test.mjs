@@ -1,7 +1,7 @@
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, cubeMesh, planeMesh, torusMesh } from '../manifold-core/index.js';
-import { SurfacePlacement, surfacePatch, projectContours } from '../manifold-canvas/index.js';
-import { circleContour } from '../manifold-ink/index.js';
+import { Surface, cubeMesh, planeMesh, torusMesh, elasticMobiusMesh } from '../manifold-core/index.js';
+import { SurfacePlacement, surfacePatch, geodesicFilmstrip, gridRibbonPatch, projectContours } from '../manifold-canvas/index.js';
+import { circleContour, makeFrame } from '../manifold-ink/index.js';
 import { apply2, det2 } from '../manifold-core/src/vec.js';
 
 function placement(surface, y = 0.13, z = 0.91) {
@@ -98,5 +98,33 @@ export const tests = {
     fails(() => p.advance(10), 'boundary');
     assert(JSON.stringify(p.frame) === JSON.stringify(before), 'failed motion preserves placement');
     fails(() => p.advance(NaN), 'finite');
+  },
+
+  'surface patch: geodesic mode wraps across cube corners, curved surfaces, and non-orientable Möbius loops'() {
+    const cube = Surface.fromMesh(cubeMesh(2, 1));
+    const cornerFrame = placement(cube, 0.93, 0.93).frame;
+    const cornerPatch = surfacePatch(cube, cornerFrame, { width: 0.6, mode: 'geodesic' });
+    assert(cornerPatch.triangles.length > 0 && cornerPatch.borderSegments.length > 0, 'geodesic patch spans cube corner without throwing');
+    for (const t of cornerPatch.triangles) {
+      for (const v of t.vertices) {
+        onSurface(cube, v.position, t.faceId);
+        assert(v.uv.every(x => x >= -1e-9 && x <= 1 + 1e-9), 'UV clipped to [0,1]^2');
+      }
+    }
+
+    const mobius = Surface.fromMesh(elasticMobiusMesh(1.5, 0.8, 48, 6));
+    const startFrame = makeFrame(mobius.centroid(6), [-1, 0], 1, 1);
+    const strip = geodesicFilmstrip(mobius, startFrame, { count: 6, width: 0.45, height: 0.35, gap: 0.05 });
+    assert(strip.patches.length === 6 && strip.triangles.length > 20, 'geodesic filmstrip builds all tiles');
+    const hands = new Set(strip.patches.map(p => p.frame.hand));
+    assert(hands.has(1) && hands.has(-1), 'geodesic filmstrip reverses handedness across the Möbius seam');
+
+    const ribbon = gridRibbonPatch(mobius, { nu: 48, nv: 6, tilesU: 6, uOffset: 0.25, vCoverage: 0.8 });
+    assert(ribbon.triangles.length > 100 && ribbon.borderSegments.length > 20, 'grid ribbon wraps full Möbius strip');
+    for (const t of ribbon.triangles) {
+      for (const v of t.vertices) {
+        assert(v.uv.every(x => x >= -1e-9 && x <= 1 + 1e-9), 'ribbon UVs clipped to [0,1]^2');
+      }
+    }
   },
 };

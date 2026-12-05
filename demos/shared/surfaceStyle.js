@@ -9,6 +9,7 @@ const defaults = {
   faces: { visible: true, color: '#9aa6ba', opacity: 1, source: 'plain', map: 'diverging', range: null },
   edges: { visible: false, color: '#6f84aa', opacity: 0.45, width: 1, mode: 'all', angle: 1, fade: 0, source: 'plain' },
   vertices: { visible: false, color: '#ffd27b', opacity: 0.8, size: 0.015, source: 'deficit', map: 'diverging', range: null },
+  lights: { visible: true, color: '#fff4e0', opacity: 1, count: 2, intensity: 1.4, angle: 42, azimuth: 35, ambient: 0.55 },
 };
 
 export function surfaceSettings(patch = {}, current = defaults) {
@@ -30,6 +31,12 @@ export function surfaceSettings(patch = {}, current = defaults) {
         if (!Number.isFinite(settings[key]) || settings[key] < 0 || settings[key] > 180) throw new Error(`edges.${key} must be in [0,180] degrees`);
       }
       if (!Number.isFinite(settings.width) || settings.width < 0.5 || settings.width > 8) throw new Error('edges.width must be in [0.5,8] pixels');
+    } else if (part === 'lights') {
+      if (!Number.isInteger(settings.count) || settings.count < 1 || settings.count > 3) throw new Error('lights.count must be 1, 2 or 3');
+      if (!Number.isFinite(settings.intensity) || settings.intensity < 0 || settings.intensity > 5) throw new Error('lights.intensity must be in [0,5]');
+      if (!Number.isFinite(settings.angle) || settings.angle < 10 || settings.angle > 90) throw new Error('lights.angle must be in [10,90] degrees');
+      if (!Number.isFinite(settings.azimuth) || settings.azimuth < -180 || settings.azimuth > 180) throw new Error('lights.azimuth must be in [-180,180] degrees');
+      if (!Number.isFinite(settings.ambient) || settings.ambient < 0 || settings.ambient > 2) throw new Error('lights.ambient must be in [0,2]');
     } else {
       const sources = part === 'faces' ? { ...FACE_SOURCES, custom: 'Demo colours' } : VERTEX_SOURCES;
       if (!Object.hasOwn(sources, settings.source)) throw new Error(`Invalid ${part} colour source`);
@@ -40,6 +47,30 @@ export function surfaceSettings(patch = {}, current = defaults) {
   }
   if (!Number.isFinite(result.vertices.size) || result.vertices.size <= 0 || result.vertices.size > 1) throw new Error('vertices.size must be in (0,1] surface units');
   return structuredClone(result);
+}
+
+// Compute observer-relative (eye-space) 3D positions, directions, colours and cone parameters
+// for the scene spotlights (+x = observer right, +y = observer up, +z = toward observer).
+export function computeSpotLights(lights = defaults.lights) {
+  if (!lights?.visible || lights.opacity <= 0 || lights.intensity <= 0) return [];
+  const baseAz = (lights.azimuth * Math.PI) / 180;
+  const coneRad = (lights.angle * Math.PI) / 180;
+  const scale = lights.intensity * lights.opacity;
+  const specs = [
+    { dAz: 0, el: 0.52, dist: 4.6, color: lights.color, mult: 1.0 },
+    { dAz: -1.25, el: 0.25, dist: 4.6, color: '#8fb4ff', mult: 0.75 },
+    { dAz: 2.2, el: -0.35, dist: 4.6, color: '#ffb0d8', mult: 0.65 },
+  ];
+  return specs.slice(0, lights.count).map(({ dAz, el, dist, color, mult }) => {
+    const az = baseAz + dAz;
+    const ce = Math.cos(el);
+    const position = [dist * ce * Math.sin(az), dist * Math.sin(el), dist * ce * Math.cos(az)];
+    const len = Math.hypot(...position) || 1;
+    const direction = [-position[0] / len, -position[1] / len, -position[2] / len];
+    const hex = parseInt(color.slice(1), 16);
+    const rgb = [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+    return { position, direction, color, rgb, angle: coneRad, intensity: scale * mult };
+  });
 }
 
 export function scalarRange(values, map, range = null) {

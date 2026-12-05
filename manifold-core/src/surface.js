@@ -128,10 +128,70 @@ export class Surface {
       face.u ??= [1, 0, 0];
       face.v ??= [0, 1, 0];
       face.n ??= [0, 0, 1];
-      face.edges = face.edges.map((e) => (e && e.toFaceId != null ? e : null));
+      face.edges = (face.edges || []).map((e) => (e && e.toFaceId != null ? e : null));
       face.size ??= chartSize(face.verts2);
     }
     return new Surface({ faces, kind: 'charts', ...meta });
+  }
+
+  // Build an embedded polygonal-chart surface and compute its edge transition maps
+  // automatically by matching 3D boundary segments across charts.
+  // Each chart has { id, C, u, v, verts2 } (or { su, sv } for a centred rectangle).
+  static fromEmbeddedCharts(faces, { name = 'embedded-charts', tolerance = 1e-6, ...meta } = {}) {
+    for (const face of faces) {
+      face.C ??= [0, 0, 0];
+      face.u ??= [1, 0, 0];
+      face.v ??= [0, 1, 0];
+      face.n = cross3(face.u, face.v);
+      if (!face.verts2 && face.su != null && face.sv != null) {
+        face.verts2 = rectVerts2(face.su / 2, face.sv / 2);
+      }
+      face.size = chartSize(face.verts2);
+      face.edges = new Array(face.verts2.length).fill(null);
+    }
+    const surface = new Surface({ faces, name, kind: 'charts', tolerance, ...meta });
+    surface.rebuildEmbeddedGluings(tolerance);
+    return surface;
+  }
+
+  // Recompute chart sizes, vertices (for rectangular su×sv charts) and 3D-matched edge
+  // transitions in place so callers holding references to `surface` or `surface.faces`
+  // stay valid after live resizing.
+  rebuildEmbeddedGluings(tol = this.tolerance ?? 1e-6) {
+    for (const f of this.faces) {
+      f.n = cross3(f.u, f.v);
+      if (f.su != null && f.sv != null) f.verts2 = rectVerts2(f.su / 2, f.sv / 2);
+      f.size = chartSize(f.verts2);
+      f.edges = new Array(f.verts2.length).fill(null);
+    }
+    const edge3D = this.faces.map((f) => {
+      const n = f.verts2.length;
+      return f.verts2.map((a, i) => {
+        const b = f.verts2[(i + 1) % n];
+        return [add3(f.C, add3(scl3(f.u, a[0]), scl3(f.v, a[1]))), add3(f.C, add3(scl3(f.u, b[0]), scl3(f.v, b[1])))];
+      });
+    });
+    const same = (P, Q) => len3(sub3(P, Q)) < tol;
+    const edgesMatch = (e1, e2) =>
+      (same(e1[0], e2[0]) && same(e1[1], e2[1])) || (same(e1[0], e2[1]) && same(e1[1], e2[0]));
+
+    this.faces.forEach((A, ai) => {
+      for (let i = 0; i < A.verts2.length; i++) {
+        if (A.edges[i]) continue;
+        for (let bi = 0; bi < this.faces.length; bi++) {
+          if (bi === ai) continue;
+          const B = this.faces[bi];
+          for (let j = 0; j < B.verts2.length; j++) {
+            if (edgesMatch(edge3D[ai][i], edge3D[bi][j])) {
+              A.edges[i] = transition(A, i, B, j, edge3D[ai][i]);
+              break;
+            }
+          }
+          if (A.edges[i]) break;
+        }
+      }
+    });
+    return this;
   }
 
   // ------------------------------------------------------------ queries
@@ -140,9 +200,14 @@ export class Surface {
     return this._byId.get(id);
   }
 
-  to3D(point) {
-    const f = this.faceById(point.faceId);
-    return add3(f.C, add3(scl3(f.u, point.x), scl3(f.v, point.y)));
+  // Accepts either to3D({ faceId, x, y }) or to3D(faceOrId, x, y).
+  to3D(pointOrFace, x, y) {
+    if (x !== undefined) {
+      const f = typeof pointOrFace === 'object' ? pointOrFace : this.faceById(pointOrFace);
+      return add3(f.C, add3(scl3(f.u, x), scl3(f.v, y)));
+    }
+    const f = this.faceById(pointOrFace.faceId);
+    return add3(f.C, add3(scl3(f.u, pointOrFace.x), scl3(f.v, pointOrFace.y)));
   }
 
   normal(faceId) {
@@ -150,10 +215,14 @@ export class Surface {
   }
 
   // 3D point (assumed on the face plane) -> chart coordinates
-  toChart(faceId, p) {
-    const f = this.faceById(faceId);
+  toChart(faceOrId, p) {
+    const f = typeof faceOrId === 'object' ? faceOrId : this.faceById(faceOrId);
     const d = sub3(p, f.C);
     return [dot3(d, f.u), dot3(d, f.v)];
+  }
+
+  to2D(faceOrId, p) {
+    return this.toChart(faceOrId, p);
   }
 
   // barycentric coordinates w.r.t. the chart's polygon (triangles only)
@@ -292,7 +361,10 @@ export class Surface {
     head.y = r.end.y;
     head.vx = r.dir[0] * speed;
     head.vy = r.dir[1] * speed;
-    return [...r.crossings.map((c) => ({ type: 'edge', ...c })), ...r.events];
+    return [
+      ...r.crossings.map((c) => ({ type: 'edge', ...c, ball: head, sequence: head })),
+      ...r.events.map((e) => ({ ...e, faceFrom: e.faceId, ball: head, sequence: head })),
+    ];
   }
 }
 
@@ -325,6 +397,16 @@ function chartSize(verts2) {
   let m = 0;
   for (let i = 0; i < verts2.length; i++) m = Math.max(m, len2(sub2(verts2[(i + 1) % verts2.length], verts2[i])));
   return m;
+}
+
+// CCW rectangle vertices ordered so edge 0 = +u (right), 1 = +v (top), 2 = -u (left), 3 = -v (bottom).
+function rectVerts2(halfU, halfV) {
+  return [
+    [halfU, -halfV],
+    [halfU, halfV],
+    [-halfU, halfV],
+    [-halfU, -halfV],
+  ];
 }
 
 // Rigid map from chart A to chart B across their shared edge (two candidate isometries, interior probe).
