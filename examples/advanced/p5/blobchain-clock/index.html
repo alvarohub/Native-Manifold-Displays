@@ -141,7 +141,7 @@
         line-height: 1.4;
       }
     </style>
-    <script src="../../shared/libLoader.js"></script>
+    <script src="../../../../vendor/opentype/opentype.min.js"></script>
   </head>
   <body>
     <div id="app"></div>
@@ -178,13 +178,13 @@
         <div class="row">
           <label for="font">font</label
           ><select id="font">
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/archivoblack/ArchivoBlack-Regular.ttf" selected>
+            <option value="../../../../assets/fonts/ArchivoBlack-Regular.ttf" selected>
               Archivo Black
             </option>
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/shrikhand/Shrikhand-Regular.ttf">
+            <option value="../../../../assets/fonts/Shrikhand-Regular.ttf">
               Shrikhand
             </option>
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/apache/chewy/Chewy-Regular.ttf">Chewy</option>
+            <option value="../../../../assets/fonts/Chewy-Regular.ttf">Chewy</option>
           </select>
         </div>
         <div class="row">
@@ -259,11 +259,6 @@
         <div class="readout" id="readout"></div>
       </fieldset>
     </section>
-    <script>
-      NMDLibs.boot({
-        scripts: [NMDLibs.opentypeScript('../../../../vendor/opentype/opentype.min.js')],
-        main: './main.js',
-      });
-    </script>
+    <script type="module" src="./main.js"></script>
   </body>
 </html>

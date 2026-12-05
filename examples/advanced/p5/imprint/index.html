@@ -170,7 +170,7 @@
         display: grid;
       }
     </style>
-    <script src="../../shared/libLoader.js"></script>
+    <script src="../../../../vendor/opentype/opentype.min.js"></script>
   </head>
   <body>
     <div id="app"></div>
@@ -200,7 +200,7 @@
       </fieldset>
 
       <fieldset>
-        <legend>Drawing (2D)</legend>
+        <legend>Source: flat drawing</legend>
         <div class="row">
           <label for="source">source</label
           ><select id="source">
@@ -229,16 +229,16 @@
         <div class="row">
           <label for="font">font</label
           ><select id="font">
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/shrikhand/Shrikhand-Regular.ttf" selected>
+            <option value="../../../../assets/fonts/Shrikhand-Regular.ttf" selected>
               Shrikhand
             </option>
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/pacifico/Pacifico-Regular.ttf">
+            <option value="../../../../assets/fonts/Pacifico-Regular.ttf">
               Pacifico
             </option>
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/archivoblack/ArchivoBlack-Regular.ttf">
+            <option value="../../../../assets/fonts/ArchivoBlack-Regular.ttf">
               Archivo Black
             </option>
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/apache/chewy/Chewy-Regular.ttf">Chewy</option>
+            <option value="../../../../assets/fonts/Chewy-Regular.ttf">Chewy</option>
           </select>
         </div>
         <div class="row">
@@ -254,14 +254,14 @@
       </fieldset>
 
       <fieldset>
-        <legend>Imprint</legend>
+        <legend>Mapping and placement</legend>
         <div class="row">
-          <label for="mode">mode</label
+          <label for="mode">mapping</label
           ><select id="mode">
-            <option value="turtle" selected>turtle — dead reckoning (robot)</option>
-            <option value="exp">exponential map (decal)</option>
-            <option value="fermi">Fermi — geodesic graph paper</option>
-            <option value="all">all three, overlaid</option>
+            <option value="turtle" selected>Dead reckoning (turtle)</option>
+            <option value="exp">Exponential map (decal)</option>
+            <option value="fermi">Fermi coordinates (geodesic graph paper)</option>
+            <option value="all">All three, overlaid</option>
           </select>
         </div>
         <div class="row">
@@ -318,11 +318,6 @@
         <div class="readout" id="readout"></div>
       </fieldset>
     </section>
-    <script>
-      NMDLibs.boot({
-        scripts: [NMDLibs.opentypeScript('../../../../vendor/opentype/opentype.min.js')],
-        main: './main.js',
-      });
-    </script>
+    <script type="module" src="./main.js"></script>
   </body>
 </html>

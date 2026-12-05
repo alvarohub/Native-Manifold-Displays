@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Studios · Native Manifold Displays</title>
+    <meta name="description" content="Full-featured explorers of surface imprints, particles, cellular automata and sequencers, in p5.js and three.js.">
+    <link rel="stylesheet" href="../../assets/site/site.css">
+    <style>
+      .badge { font-size: .72rem; padding: 1px 8px; border-radius: 6px; font-weight: 600; letter-spacing: .02em; }
+      .badge.p5 { background: #3a1f2a; color: #ff8fb0; }
+      .badge.three { background: #1c2c3d; color: #7cc4ff; }
+      .head { display: flex; align-items: center; gap: 10px; }
+      h2.group { margin-top: 1.6em; }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="../../"><i>◈</i> Native Manifold Displays</a>
+        <a href="../">Gallery</a>
+        <a class="active" href="./">Studios</a>
+        <a class="opt" href="https://github.com/alvarohub/Native-Manifold-Displays/blob/main/docs/README.md">Docs</a>
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays">GitHub</a>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero" style="padding-bottom: 0">
+        <h1>Studios</h1>
+        <p class="lead">The gallery sketches are deliberately tiny. These are the full explorers: every parameter on a panel, every surface, load your own meshes, images and SVGs. Pick the library you work with; the features match.</p>
+        <p class="lead" style="font-size: 1rem; color: var(--dim)">New to the library? Start with the <a href="../">gallery</a>.</p>
+      </section>
+
+      <div id="notice"></div>
+      <h2 class="group">p5.js</h2>
+      <div id="p5" class="cards"></div>
+      <h2 class="group">three.js</h2>
+      <div id="three" class="cards"></div>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>MIT licence</span>
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays/blob/main/docs/architecture.md">Architecture</a>
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays/blob/main/docs/imprint.md">Imprint guide</a>
+      </div>
+    </footer>
+
+    <script>
+      (async function () {
+        let manifest;
+        try {
+          const response = await fetch('../p5/manifest.json');
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          manifest = await response.json();
+        } catch (error) {
+          const notice = document.getElementById('notice');
+          notice.className = 'notice';
+          notice.textContent = `Could not load the studios: ${error.message}. Serve the project over HTTP with npm run serve.`;
+          return;
+        }
+        for (const s of manifest.advanced) {
+          const card = document.createElement('article');
+          card.className = 'card';
+          card.innerHTML = `
+            <div class="body">
+              <div class="head"><h3></h3><span class="badge ${s.lib}">${s.lib === 'p5' ? 'p5.js' : 'three.js'}</span></div>
+              <p></p>
+              <div class="actions"><a class="btn small primary" href="${s.path}/">Open studio</a></div>
+            </div>`;
+          card.querySelector('h3').textContent = s.title;
+          card.querySelector('p').textContent = s.blurb;
+          document.getElementById(s.lib).append(card);
+        }
+      })();
+    </script>
+  </body>
+</html>

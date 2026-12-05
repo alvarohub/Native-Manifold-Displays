@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Drawing on a surface — Native Manifold Displays</title>
+    <title>Imprint studio (three.js) — Native Manifold Displays</title>
     <style>
       :root {
         color-scheme: dark;
@@ -21,6 +21,9 @@
         color: #d8dde6;
         overflow: hidden;
       }
+      [hidden] {
+        display: none !important;
+      }
       #app {
         position: fixed;
         inset: 0;
@@ -33,7 +36,7 @@
         position: fixed;
         top: 12px;
         right: 12px;
-        width: 310px;
+        width: 330px;
         max-height: calc(100% - 24px);
         overflow-y: auto;
         background: rgba(14, 18, 26, 0.88);
@@ -54,7 +57,7 @@
       }
       .head h1 {
         font-size: 15px;
-        margin: 0 0 6px;
+        margin: 0 0 2px;
         font-weight: 600;
       }
       .head button {
@@ -64,6 +67,11 @@
         border-radius: 6px;
         padding: 2px 8px;
         cursor: pointer;
+      }
+      .tagline {
+        color: #7f8a9c;
+        font-size: 11.5px;
+        margin: 0 0 4px;
       }
       fieldset {
         border: 1px solid #2a3140;
@@ -128,10 +136,45 @@
         border-radius: 6px;
         padding: 5px 10px;
         cursor: pointer;
+        font: inherit;
+      }
+      .buttons button:hover {
+        border-color: #4a7df0;
       }
       .buttons button.on {
         background: #2b5fd9;
         border-color: #4a7df0;
+      }
+      .preview-box {
+        position: relative;
+        margin: 6px 0;
+        border: 1px solid #2a3140;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #080a0f;
+      }
+      .preview-box canvas {
+        display: block;
+        width: 62%;
+        height: auto;
+        margin: 0 auto;
+      }
+      .hand-badge {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 8px;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        background: rgba(18, 23, 34, 0.95);
+        border-top: 1px solid #2a3140;
+      }
+      .hand-badge.mirrored {
+        background: rgba(90, 48, 12, 0.85);
+        color: #ffd27b;
+      }
+      .hand-badge.upright {
+        color: #7be0ff;
       }
       .readout {
         font-family: ui-monospace, Menlo, monospace;
@@ -146,6 +189,16 @@
         margin-top: 8px;
         line-height: 1.4;
       }
+      .hint.lead {
+        margin: 2px 0 6px;
+        color: #8d98ab;
+      }
+      .warn {
+        color: #ffb36b;
+        font-size: 11.5px;
+        line-height: 1.4;
+        margin: 4px 0;
+      }
       .swatch {
         display: inline-block;
         width: 10px;
@@ -153,6 +206,12 @@
         border-radius: 2px;
         margin-right: 4px;
         vertical-align: -1px;
+      }
+      details > summary {
+        cursor: pointer;
+        color: #9fb3d9;
+        font-size: 12px;
+        margin: 6px 0;
       }
       a {
         color: #8fb4ff;
@@ -181,18 +240,193 @@
   </head>
   <body>
     <div id="app"></div>
-    <div id="drop">drop an .obj / .stl (surface) or .ttf / .otf (font)</div>
+    <div id="drop">drop an image / video, a font (.ttf / .otf) or a mesh (.obj / .stl)</div>
     <section id="panel" class="panel">
       <div class="head">
-        <h1>Drawing on a surface</h1>
+        <h1>Imprint studio</h1>
         <button id="collapse" title="collapse panel">–</button>
       </div>
+      <p class="tagline">Pick a <b>source</b>, a <b>mapping</b>, a <b>placement</b>.</p>
 
-      <fieldset>
+      <fieldset id="sourceSection">
+        <legend>Source</legend>
+        <div class="row">
+          <label for="source" title="What is imprinted on the surface">source</label>
+          <select id="source"></select>
+        </div>
+        <div class="hint lead" id="sourceHint"></div>
+        <div class="warn" id="sourceWarn" role="alert" hidden></div>
+
+        <div class="row" data-source="text">
+          <label for="text">text</label><input id="text" type="text" value="surface" />
+        </div>
+        <div class="row" data-source="text">
+          <label for="font">font</label>
+          <select id="font">
+            <option value="../../../../assets/fonts/Shrikhand-Regular.ttf" selected>
+              Shrikhand
+            </option>
+            <option value="../../../../assets/fonts/Pacifico-Regular.ttf">
+              Pacifico
+            </option>
+            <option value="../../../../assets/fonts/ArchivoBlack-Regular.ttf">
+              Archivo Black
+            </option>
+            <option value="../../../../assets/fonts/Chewy-Regular.ttf">Chewy</option>
+          </select>
+        </div>
+        <div class="row" data-source="svg">
+          <label for="svg">path d</label><textarea id="svg">M0 0 L4 0 L4 2 L0 2 Z M1 0.5 Q2 2.5 3 0.5</textarea>
+        </div>
+        <div class="row" data-source="fractal">
+          <label for="lsys">L-system</label><select id="lsys"></select>
+        </div>
+        <div class="row" data-source="fractal">
+          <label for="lsysIter">iterations</label
+          ><input id="lsysIter" type="range" min="1" max="12" step="1" value="3" /><output id="lsysIterOut">3</output>
+        </div>
+        <div class="row" data-source="fractal">
+          <label for="lsysAngle">angle</label
+          ><input id="lsysAngle" type="range" min="5" max="175" step="0.5" value="90" /><output id="lsysAngleOut"
+            >90°</output
+          >
+        </div>
+        <div class="row" data-source="text svg circle grid">
+          <label for="density" title="Total number of points the curves are resampled to">points</label
+          ><input id="density" type="range" min="60" max="1200" step="20" value="400" /><output id="densityOut"
+            >400</output
+          >
+        </div>
+
+        <div class="row" data-kind="picture">
+          <label for="mask" title="Shape of the picture's frame">frame mask</label>
+          <select id="mask">
+            <option value="rect" selected>Full rectangle</option>
+            <option value="cinema">Cinema film sprocket</option>
+            <option value="circle">Circular porthole (alpha)</option>
+          </select>
+        </div>
+        <div class="buttons">
+          <button id="loadFont" data-source="text">Load font… (.ttf / .otf)</button>
+          <button id="webcamBtn" data-source="webcam">📷 Start webcam</button>
+          <button id="loadMedia" data-source="file">Load image / video…</button>
+          <button id="pauseMedia" data-kind="picture">Pause feed</button>
+        </div>
+        <div class="preview-box">
+          <canvas id="preview2d" width="256" height="192"></canvas>
+          <div id="handBadge" class="hand-badge upright">
+            <span id="handText">hand +1 · upright</span>
+            <span id="loopText" data-free>flips: 0</span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset id="mappingSection">
+        <legend>Mapping</legend>
+        <div class="row">
+          <label for="mapping" title="How the flat source is carried onto the surface">mapping</label>
+          <select id="mapping"></select>
+        </div>
+        <div class="hint lead" id="mappingHint"></div>
+        <div class="warn" id="mappingWarn" role="alert" hidden></div>
+        <div class="row" data-mapping="filmstrip ribbon">
+          <label for="tiles" title="Number of tiles along the strip">strip tiles</label>
+          <input id="tiles" type="range" min="2" max="16" step="1" value="6" />
+          <output id="tilesOut">6</output>
+        </div>
+        <div class="row" data-mapping="filmstrip">
+          <label for="delay" title="Each tile shows the feed this many steps earlier than the previous one">time delay</label>
+          <input id="delay" type="range" min="0" max="8" step="1" value="2" />
+          <output id="delayOut">2f</output>
+        </div>
+        <div class="row" data-mapping="ribbon">
+          <label for="stripCov" title="Fraction of the band width covered by the ribbon">strip width</label>
+          <input id="stripCov" type="range" min="0.2" max="1" step="0.05" value="0.85" />
+          <output id="stripCovOut">85%</output>
+        </div>
+        <div id="lineStyles"></div>
+      </fieldset>
+
+      <fieldset id="placementSection">
+        <legend>Placement</legend>
+        <div class="row" data-free>
+          <label for="size" title="Surface length of one drawing unit (the width of the source)">size</label
+          ><input id="size" type="range" min="0.1" max="4" step="0.02" value="1.4" /><output id="sizeOut">1.40</output>
+        </div>
+        <div class="row" data-kind="picture" data-free>
+          <label for="aspect">aspect</label>
+          <select id="aspect">
+            <option value="1.3333" selected>4 : 3 (video)</option>
+            <option value="1.7778">16 : 9 (widescreen)</option>
+            <option value="1">1 : 1 (square)</option>
+            <option value="2">2 : 1 (banner)</option>
+          </select>
+        </div>
+        <div class="row" data-free>
+          <label for="angle" title="Direction of the source's x axis, turned about the anchor">heading</label
+          ><input id="angle" type="range" min="-180" max="180" step="1" value="0" /><output id="angleOut">0°</output>
+        </div>
+        <div class="row">
+          <label for="speed" title="Surface length per second when sliding">slide speed</label
+          ><input id="speed" type="range" min="0.05" max="1.6" step="0.05" value="0.4" /><output id="speedOut"
+            >0.40</output
+          >
+        </div>
+        <div class="buttons">
+          <button id="nudgeL" data-free title="slide backward along the geodesic">◀</button>
+          <button id="nudgeR" data-free title="slide forward along the geodesic">▶</button>
+          <button id="nudgeU" data-free title="slide up along the perpendicular geodesic">▲</button>
+          <button id="nudgeD" data-free title="slide down along the perpendicular geodesic">▼</button>
+          <button id="animate" title="Slide the anchor along its baseline geodesic (the ribbon scrolls around its band)">
+            slide along geodesic
+          </button>
+          <button id="flipHand" data-free title="invert the chirality of the placement (hand ±1)">flip L↔R</button>
+        </div>
+        <div class="row">
+          <label for="opacity" title="Opacity of the lines (curves) or of the picture patch">opacity</label
+          ><input id="opacity" type="range" min="0.1" max="1" step="0.02" value="1" /><output id="opacityOut"
+            >1.00</output
+          >
+        </div>
+        <div class="row check" data-kind="picture">
+          <label for="litPatch">shade picture with spotlights (lit patch)</label
+          ><input id="litPatch" type="checkbox" />
+        </div>
+        <div class="row check" data-free>
+          <label for="showFrame">show frame gizmo</label><input id="showFrame" type="checkbox" checked />
+        </div>
+        <div class="row check" data-kind="picture">
+          <label for="showBorder">show patch border</label><input id="showBorder" type="checkbox" checked />
+        </div>
+        <div class="row check" data-mapping="turtle all">
+          <label for="showGap">show closure gaps</label><input id="showGap" type="checkbox" checked />
+        </div>
+        <div id="overlayStyles"></div>
+        <div class="hint" id="swatches" data-kind="curve">
+          <span class="swatch" style="background: #ffd27b"></span>dead reckoning
+          <span class="swatch" style="background: #7be0ff"></span>exponential
+          <span class="swatch" style="background: #9dff7b"></span>Fermi
+          <span class="swatch" style="background: #c9a0ff"></span>projection
+          <span class="swatch" style="background: #ff4d4d"></span>closure gap
+        </div>
+        <div class="hint" data-kind="picture">
+          <span class="swatch" style="background: #7be0ff"></span>top edge (v = 0) / perpendicular
+          <span class="swatch" style="background: #ffd27b"></span>patch border / heading
+        </div>
+        <div class="hint" data-free>
+          <strong>Click the surface</strong> to move the anchor; <strong>Shift + drag</strong> glides it across creases
+          and seams. The arrows slide the anchor along geodesics, carrying the heading by parallel transport.
+        </div>
+        <div class="hint" data-kind="picture">
+          On non-orientable surfaces (Möbius band, Klein bottle) sliding around an orientation-reversing loop flips the
+          chirality of the placement (<code>hand: +1 ↔ −1</code>).
+        </div>
+      </fieldset>
+
+      <fieldset id="surfaceSection">
         <legend>Surface</legend>
         <div class="row">
-          <label for="mesh">mesh</label
-          ><select id="mesh"></select>
+          <label for="mesh">mesh</label><select id="mesh"></select>
         </div>
         <div class="row">
           <label for="subdiv">detail</label><input id="subdiv" type="range" min="0" max="5" step="1" value="3" /><output
@@ -202,114 +436,14 @@
         </div>
         <div class="buttons"><button id="loadMesh">Load mesh… (.obj / .stl)</button></div>
         <div class="hint">
-          Your own object: pick a file or drop it on the page. It is welded, cleaned (degenerate/duplicate triangles),
-          oriented and scaled to fit. Non-orientable and open surfaces work; non-manifold edges are left unglued.
+          Your own object: pick a file or drop it on the page (it also takes a font, an image or a video). The mesh is
+          welded, cleaned, oriented and scaled to fit. Non-orientable and open surfaces work; non-manifold edges are
+          left unglued.
         </div>
+        <details id="surfaceLook"><summary>Surface appearance</summary></details>
       </fieldset>
 
-      <fieldset>
-        <legend>Drawing (2D)</legend>
-        <div class="row">
-          <label for="source">source</label
-          ><select id="source">
-            <option value="text" selected>text (font)</option>
-            <option value="svg">SVG path</option>
-            <option value="circle">circle</option>
-            <option value="grid">grid (Fermi test)</option>
-            <option value="lsystem">L-system fractal (turtle program)</option>
-          </select>
-        </div>
-        <div class="row">
-          <label for="lsys">L-system</label
-          ><select id="lsys"></select>
-        </div>
-        <div class="row">
-          <label for="lsysIter">iterations</label
-          ><input id="lsysIter" type="range" min="1" max="12" step="1" value="3" /><output id="lsysIterOut">3</output>
-        </div>
-        <div class="row">
-          <label for="lsysAngle">angle</label
-          ><input id="lsysAngle" type="range" min="5" max="175" step="0.5" value="90" /><output id="lsysAngleOut"
-            >90°</output
-          >
-        </div>
-        <div class="row"><label for="text">text</label><input id="text" type="text" value="surface" /></div>
-        <div class="row">
-          <label for="font">font</label
-          ><select id="font">
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/shrikhand/Shrikhand-Regular.ttf" selected>
-              Shrikhand
-            </option>
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/pacifico/Pacifico-Regular.ttf">
-              Pacifico
-            </option>
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/archivoblack/ArchivoBlack-Regular.ttf">
-              Archivo Black
-            </option>
-            <option value="https://cdn.jsdelivr.net/gh/google/fonts@main/apache/chewy/Chewy-Regular.ttf">Chewy</option>
-          </select>
-        </div>
-        <div class="row">
-          <label for="svg">path d</label><textarea id="svg">M0 0 L4 0 L4 2 L0 2 Z M1 0.5 Q2 2.5 3 0.5</textarea>
-        </div>
-        <div class="buttons"><button id="loadFont">Load font… (.ttf / .otf)</button></div>
-        <div class="row">
-          <label for="density">points</label
-          ><input id="density" type="range" min="60" max="1200" step="20" value="400" /><output id="densityOut"
-            >400</output
-          >
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Imprint</legend>
-        <div class="row">
-          <label for="mode">mode</label
-          ><select id="mode">
-            <option value="turtle" selected>turtle — dead reckoning (robot)</option>
-            <option value="exp">exponential map (decal)</option>
-            <option value="fermi">Fermi — geodesic graph paper</option>
-            <option value="all">all three, overlaid</option>
-          </select>
-        </div>
-        <div class="row">
-          <label for="size">size</label
-          ><input id="size" type="range" min="0.1" max="4" step="0.02" value="1.4" /><output id="sizeOut">1.40</output>
-        </div>
-        <div class="row">
-          <label for="angle">heading</label
-          ><input id="angle" type="range" min="-180" max="180" step="1" value="0" /><output id="angleOut">0°</output>
-        </div>
-        <div class="buttons">
-          <button id="nudgeL">◀</button><button id="nudgeR">▶</button><button id="nudgeU">▲</button
-          ><button id="nudgeD">▼</button>
-          <button id="animate">slide along baseline</button>
-        </div>
-        <div class="row check">
-          <label for="showGap">show closure gaps (turtle)</label><input id="showGap" type="checkbox" checked />
-        </div>
-        <div class="row check">
-          <label for="showFrame">show frame</label><input id="showFrame" type="checkbox" checked />
-        </div>
-        <div class="row">
-          <label for="lineOpacity">line opacity</label
-          ><input id="lineOpacity" type="range" min="0.1" max="1" step="0.01" value="1" /><output id="lineOpacityOut"
-            >1.00</output
-          >
-        </div>
-        <div class="hint">
-          <span class="swatch" style="background: #ffd27b"></span>turtle
-          <span class="swatch" style="background: #7be0ff"></span>exp
-          <span class="swatch" style="background: #9dff7b"></span>Fermi
-          <span class="swatch" style="background: #ff4d4d"></span>closure gap
-        </div>
-        <div class="hint">
-          <strong>Click the surface</strong> to move the anchor. Arrows slide the anchor along geodesics (the heading is
-          parallel-transported). Drop a .ttf to use your own font.
-        </div>
-      </fieldset>
-
-      <fieldset>
+      <fieldset id="exportSection" data-kind="curve">
         <legend>Export</legend>
         <div class="buttons">
           <button id="exportJson">Darboux JSON</button>
@@ -327,8 +461,9 @@
       </fieldset>
 
       <div class="hint">
-        Part of <a href="https://github.com/alvarohub/Native-Manifold-Displays">Native Manifold Displays</a> — see
-        docs/DRAWING_ON_SURFACES.md for what each mode preserves.
+        Part of <a href="https://github.com/alvarohub/Native-Manifold-Displays">Native Manifold Displays</a> — the
+        vocabulary (source, mapping, placement) is explained in
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays/blob/main/docs/imprint.md">docs/imprint.md</a>.
       </div>
     </section>
   </body>

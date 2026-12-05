@@ -3,22 +3,56 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>p5 surface sketches — circle, text and SVG</title>
-    <link rel="stylesheet" href="./advanced/p5/shared/p5Sketch.css">
-    <style>main { max-width: 1400px; width: calc(100% - 32px); }</style>
+    <title>Gallery · Native Manifold Displays</title>
+    <meta name="description" content="Small p5.js sketches that draw, print text, play video and run simulations on cubes, tori, Möbius bands and Klein bottles.">
+    <link rel="stylesheet" href="../assets/site/site.css">
   </head>
   <body>
-    <main>
-      <h1>Small p5 sketches, different surface canvases</h1>
-      <p>Independent classic <code>setup()</code> / <code>draw()</code> sketches.
-        All views use perspective. Drag each preview to orbit it.
-        <a href="../hello/">Hello world</a> · <a href="../pilot/">Original pilot</a>.</p>
-      <div class="gallery">
-        <iframe src="./circle.html" title="Moving circle on a cube"></iframe>
-        <iframe src="./text.html" title="Moving p5 text on a torus"></iframe>
-        <iframe src="./svg.html" title="SVG generator and font outlines on a torus"></iframe>
-        <iframe src="./video.html" title="Live webcam sliding along a Möbius band"></iframe>
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="../"><i>◈</i> Native Manifold Displays</a>
+        <a class="active" href="./">Gallery</a>
+        <a href="./advanced/">Studios</a>
+        <a class="opt" href="https://github.com/alvarohub/Native-Manifold-Displays/blob/main/docs/getting-started.md">Get started</a>
+        <a class="opt" href="https://github.com/alvarohub/Native-Manifold-Displays/blob/main/docs/README.md">Docs</a>
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays">GitHub</a>
       </div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero" style="padding-bottom: 0">
+        <h1>Gallery</h1>
+        <p class="lead">Every sketch is a short, plain p5.js file with no controls: run it, read it, copy it. Drag a sketch to orbit once you click into it; use <b>Source</b> to read the code.</p>
+      </section>
+
+      <div id="filters" class="filters" aria-label="Filter by tag"></div>
+      <div id="cards" class="cards"></div>
+      <div id="notice"></div>
+
+      <h2>Want more control?</h2>
+      <p>The <a href="./advanced/">studios</a> are full explorers of the same ideas, with panels for every parameter (p5.js and three.js).</p>
     </main>
+
+    <footer>
+      <div class="wrap">
+        <span>MIT licence</span>
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays/blob/main/examples/p5/README.md">How to write an example</a>
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays/blob/main/docs/api/p5.md">p5 API</a>
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays/tree/main/examples/p5">Source of these sketches</a>
+      </div>
+    </footer>
+
+    <dialog class="src" id="src">
+      <header>
+        <h3 id="src-title"></h3>
+        <button class="btn small" id="src-copy">Copy</button>
+        <a class="btn small" id="src-open" href="#">On GitHub</a>
+        <button class="btn small" id="src-close">Close</button>
+      </header>
+      <pre class="code" id="src-code"></pre>
+    </dialog>
+
+    <script src="../assets/site/site.js"></script>
+    <script src="./gallery.js"></script>
   </body>
 </html>

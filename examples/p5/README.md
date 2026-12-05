@@ -51,16 +51,16 @@ Display (`display = createManifoldCanvas(surface)`):
 | `display.draw({ faces, edges, vertices })` | draws the support surface (`edges:false` hides the edge lines) |
 | `display.fitView(margin=1.1)` / `display.orbit()` | frame the surface / drag-orbit + wheel zoom (call `orbit()` every frame) |
 | `display.createPlacement({ x, y, scale })` | anchor on the surface under screen pixel (x, y), heading = screen-right; also `{ origin, direction, heading }` for an explicit 3D ray |
-| `placement.advance(d)`, `.rotate(angle)`, `.translate(dx, dy)`, `.hand` | geodesic walk / turn / slide in the local frame; `hand` is −1 once you have crossed a Möbius/Klein orientation reversal |
+| `placement.advance(d)`, `.rotate(angle)`, `.translate(dx, dy)`, `.hand` | geodesic walk / turn / slide in the local frame; `hand` changes sign at a Möbius/Klein orientation reversal |
 | `display.imprint(img, { placement, width, height, mode, depth })` | texture a `p5.Graphics` / `p5.Image` / video onto the surface. `mode`: `'geodesic'` (default, wraps across edges, tolerates cone points), `'unfold'` (strict isometry, throws near cone points), `'projection'` (tangent-plane projection along the normal, `depth` = how far) |
 | `display.contours(contours, { placement, mode, width, height, depth, stroke, strokeWidth })` | draw vector outlines. `mode`: `'patch'` (default; clipped projection), `'turtle'` (dead reckoning along geodesics), `'exp'` (exponential map), `'fermi'` (geodesic graph paper), `'projection'` |
 | `svgContours(pathString, { width })` | SVG path (or `font.textToPaths(...)` joined) → contours, y-up, centred, `width` surface units |
 | `display.pick(px, py)` | ray-cast screen pixel → `{ faceId, point, x, y, … }` or `null` |
-| `display.setFaceColors(colors)` | per-face colours: `F` hex strings, `4F` RGBA floats, or `12F` per corner |
+| `display.setFaceColors(colors)` | `F` hex strings, `4F` RGBA floats, or `12F` per corner; first use shows them without extra options |
 | `display.drawSegments(segments, { stroke, strokeWidth })`, `retainSegments`/`drawRetainedSegments`, `drawMarkers(...)` | raw 3D lines / dots on the surface |
 
 Library namespace (global `Manifold`): everything in `src/core`, `src/ink`, `src/physics`, `src/canvas`, e.g.
-`Manifold.ParticleSystem`, `Manifold.lifeStep`, `Manifold.parseLifeRule`, `Manifold.cellAdjacency(mesh, cellOfTriangle, { by })`,
+`Manifold.ParticleSystem`, `Manifold.lifeStep`, `Manifold.parseLifeRule`, `Manifold.cellAdjacency(mesh, cellOfTriangle, { by })` (one cell ID per triangle in the array),
 `Manifold.lsystemContours`, `Manifold.LSYSTEMS`, `Manifold.expandLSystem`, `Manifold.trace`,
 `Manifold.Sequence`, `Manifold.vertexFan`, `Manifold.gaussianCurvature`, … (see `src/*/index.js` for the full export list).
 `display.surface.mesh` is the `{ positions, triangles }` the surface was built from.

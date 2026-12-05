@@ -18,6 +18,7 @@ import {
   liftContour,
 } from '../../../../src/ink/index.js';
 import { appearanceControl } from '../../shared/appearance.js';
+import { loadFont } from '../../shared/fonts.js';
 import { surfacePanel } from '../../shared/surfacePanel.js';
 import {
   MESHES,
@@ -152,16 +153,6 @@ function buildSurface() {
   frame = frameFromPoint(surface, hit, [1, 0, 0], parseFloat(ui.size.value));
   frame = rotateFrame(frame, (parseFloat(ui.angle.value) * Math.PI) / 180);
   dirty = true;
-}
-
-// Font URLs are CDN-first; on network failure fall back to the pinned local copies in demos/assets/fonts/.
-async function loadFont(url) {
-  const load = (u) => new Promise((resolve, reject) => window.opentype.load(u, (err, f) => (err ? reject(err) : resolve(f))));
-  try {
-    return await load(url);
-  } catch {
-    return load(`../../assets/fonts/${url.split('/').pop()}`);
-  }
 }
 
 function toCommands(c) {

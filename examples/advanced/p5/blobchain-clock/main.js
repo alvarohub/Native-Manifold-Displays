@@ -16,6 +16,7 @@ import {
 } from '../../../../src/ink/index.js';
 import { ParticleSystem, springForce, pairForce, customForce } from '../../../../src/physics/index.js';
 import { appearanceControl } from '../../shared/appearance.js';
+import { loadFont } from '../../shared/fonts.js';
 import { surfacePanel } from '../../shared/surfacePanel.js';
 import {
   MESHES,
@@ -109,15 +110,6 @@ let surface = null;
 let frame = null;
 let font = null;
 
-// Font URLs are CDN-first; on network failure fall back to the pinned local copies in demos/assets/fonts/.
-async function loadFontWithFallback(url) {
-  const load = (u) => new Promise((res, rej) => window.opentype.load(u, (e, f) => (e ? rej(e) : res(f))));
-  try {
-    return await load(url);
-  } catch {
-    return load(`../../assets/fonts/${url.split('/').pop()}`);
-  }
-}
 let sys = null;
 let chains = []; // [{ particles: [...], planar: contour, closed: true }]
 let links = [];
@@ -335,7 +327,7 @@ ui.text.addEventListener('input', () => {
   if (ui.source.value === 'text') syncChains({ forceRebuild: true });
 });
 ui.font.onchange = async () => {
-  font = await loadFontWithFallback(ui.font.value);
+  font = await loadFont(ui.font.value);
   syncChains({ forceRebuild: true });
 };
 ui.kSpring.oninput = ui.kAnchor.oninput = ui.repel.oninput = ui.drag.oninput = rebuildForces;
@@ -362,7 +354,7 @@ wireMeshImport({
   },
 });
 
-loadFontWithFallback(ui.font.value)
+loadFont(ui.font.value)
   .then((f) => {
     font = f;
     syncChains({ forceRebuild: true });

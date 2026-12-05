@@ -109,7 +109,7 @@ function loadKlein() {
 export const MENU_GROUPS = [
   ['icosphere', 'tetra', 'cube', 'dodeca', 'stellated', 'bunny'],
   ['torus', 'twistedTriTorus'],
-  ['mobius', 'klein'],
+  ['mobius', 'mobiusElastic', 'klein'],
 ];
 
 export const MESHES = {
@@ -158,7 +158,15 @@ export const MESHES = {
     },
   },
   mobius: {
-    label: 'Möbius band (paper)',
+    label: 'Möbius band',
+    build: (d) => mobiusBandMesh(1.1, 0.5, 24 * (d + 1), 2 * (d + 1)),
+    life: {
+      build: (nu, nv) => mobiusBandMesh(1.1, 0.5, nu, nv),
+      dims: (nu, nv) => [nu, nv],
+    },
+  },
+  mobiusElastic: {
+    label: 'Möbius band (spring-relaxed)',
     build: (d) => elasticMobiusMesh(1.5, 0.8, 24 * (d + 1), 2 * (d + 1)),
     life: {
       build: (nu, nv) => elasticMobiusMesh(1.5, 0.8, nu, nv),
