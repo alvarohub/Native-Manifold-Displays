@@ -4,7 +4,9 @@
 
 First public release.
 
-- Restructured into `src/{core,ink,physics,canvas,p5,three,style}`, `examples/{p5,three,advanced}`, `assets/`, `docs/`.
+- Restructured into `src/{core,ink,physics,canvas,p5,three,style}`, `examples/{p5,advanced}`, `assets/`, `docs/`.
+- Landing page, live gallery of 14 p5 sketches with source, and a separate index of advanced studios.
+- One three.js imprint studio for curves and pictures, with Source, Mapping and Placement controls. The former video page redirects to its test-card preset.
 - `dist/p5.manifold(.min).js`: one classic `<script>` that registers the p5.js addon and exposes the `Manifold` namespace.
 - p5 addon: decals and vector contours are now upright and un-mirrored (p5's WEBGL world is mirror-handed; the frame is corrected once at the p5 boundary).
 - p5 addon: `createPlacement()` casts a ray through the canvas centre by default (or `{ x, y }` / an explicit ray).
