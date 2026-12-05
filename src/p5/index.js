@@ -20,6 +20,7 @@ import {
   elasticMobiusMesh,
   paperMobiusMesh,
   kleinBottleMesh,
+  glassKleinMesh,
   importMesh,
   surfaceEdges,
   gaussianCurvature,
@@ -78,7 +79,7 @@ function hexToRgb(hex) {
 }
 
 const P5_DEFAULT_STYLE = {
-  faces: { visible: true, color: '#34465c', opacity: 1, source: 'plain', map: 'diverging', range: null },
+  faces: { visible: true, color: '#34465c', opacity: 1, xray: false, source: 'plain', map: 'diverging', range: null },
   edges: { visible: true, color: '#8196b1', opacity: 1, width: 1, mode: 'feature', angle: 20, fade: 10, source: 'plain' },
   vertices: { visible: false, color: '#ffd27b', opacity: 0.8, size: 0.015, source: 'deficit', map: 'diverging', range: null },
   lights: { visible: true, color: '#fff4e0', opacity: 1, count: 2, intensity: 1.4, angle: 42, azimuth: 35, ambient: 0.55 },
@@ -107,11 +108,19 @@ export function manifoldAddon(p5, fn, lifecycles) {
     Surface.fromMesh(elasticMobiusMesh(R, w, nu, nv), { name: 'mobiusElastic' });
   fn.paperMobiusSurface = (L = 7, w = 0.6, nu = 64) =>
     Surface.fromMesh(paperMobiusMesh(L, w, nu), { name: 'mobiusPaper' });
-  fn.kleinBottleSurface = (R = 1.0, r = 0.4, nu = 96, nv = 36) =>
-    Surface.fromMesh(kleinBottleMesh(R, r, nu, nv), { name: 'klein' });
+  fn.kleinBottleSurface = (nu = 144, nv = 36, options) =>
+    Surface.fromMesh(glassKleinMesh(nu, nv, options), { name: 'klein' });
+  fn.figure8KleinSurface = (R = 1.0, r = 0.4, nu = 96, nv = 36) =>
+    Surface.fromMesh(kleinBottleMesh(R, r, nu, nv), { name: 'kleinFigure8' });
   fn.importSurface = (filename, data, options) => {
     const { mesh, report } = importMesh(filename, data, options);
     return { surface: Surface.fromMesh(mesh, { name: filename }), mesh, report };
+  };
+  fn.loadSurface = async (url, options) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    const filename = decodeURIComponent(new URL(url, document.baseURI).pathname.split('/').pop());
+    return fn.importSurface(filename, await response.arrayBuffer(), options);
   };
   fn.svgContours = (path, { width = 1 } = {}) => {
     if (!Number.isFinite(width) || width <= 0) throw new Error('SVG contour width must be positive');
@@ -1041,6 +1050,46 @@ export function manifoldAddon(p5, fn, lifecycles) {
             }
           }
           this._drawOverlays(showEdges, showVertices, overlay);
+        } else if (fSet.xray) {
+          // X-ray: overlays first with ordinary depth, then every sheet of the support is blended on top
+          // without writing depth, so hidden sheets (and the ink on them) show through each nearer layer.
+          this._drawOverlays(showEdges, showVertices, overlay);
+          const offset = gl.isEnabled(gl.POLYGON_OFFSET_FILL);
+          const factor = gl.getParameter(gl.POLYGON_OFFSET_FACTOR), units = gl.getParameter(gl.POLYGON_OFFSET_UNITS);
+          const prevDepthFunc = gl.getParameter(gl.DEPTH_FUNC);
+          const prevDepthMask = gl.getParameter(gl.DEPTH_WRITEMASK);
+          const cull = gl.isEnabled(gl.CULL_FACE), cullSide = gl.getParameter(gl.CULL_FACE_MODE);
+          const renderer = p._renderer;
+          const origApplyBlend = renderer?._applyColorBlend;
+          if (renderer && origApplyBlend) {
+            renderer._applyColorBlend = function (...args) {
+              const res = origApplyBlend.apply(this, args);
+              gl.depthMask(false);
+              return res;
+            };
+          }
+          try {
+            gl.depthMask(false);
+            gl.depthFunc(gl.LEQUAL);
+            gl.enable(gl.POLYGON_OFFSET_FILL);
+            gl.polygonOffset(1, 2);
+            p.noStroke();
+            p.fill(255);
+            // Back-facing triangles first, then front-facing ones: far sheets mostly blend before near ones.
+            gl.enable(gl.CULL_FACE);
+            for (const side of [gl.FRONT, gl.BACK]) {
+              gl.cullFace(side);
+              p.model(faceGeom);
+            }
+          } finally {
+            if (!cull) gl.disable(gl.CULL_FACE);
+            gl.cullFace(cullSide);
+            if (renderer && origApplyBlend) renderer._applyColorBlend = origApplyBlend;
+            gl.depthMask(prevDepthMask);
+            gl.depthFunc(prevDepthFunc);
+            gl.polygonOffset(factor, units);
+            if (!offset) gl.disable(gl.POLYGON_OFFSET_FILL);
+          }
         } else {
           // Nearest-shell 4-pass translucency:
           // 1. Support depth pre-pass (colorMask false, depthMask true, depthFunc LESS)

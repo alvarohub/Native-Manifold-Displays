@@ -904,6 +904,45 @@ export function kleinBottleMesh(R = 1.0, r = 0.4, nu = 64, nv = 24) {
   return { positions, triangles };
 }
 
+// Paul Bourke's "glass bottle" immersion of the Klein bottle: a bulb whose neck bends back and passes through
+// the wall to open into the bottom. One sheet, closed, NON-ORIENTABLE (χ = 0), self-intersecting in 3D.
+// `seam` (radians along the bottle) is where the grid closes up with the orientation flip; the default hides
+// it on the stretch of neck that runs inside the bulb, where flat shading cannot show the sign change.
+export function glassKleinMesh(nu = 144, nv = 36, { radius = 1.4, seam = 1.75 * Math.PI } = {}) {
+  const point = (u, v) => {
+    u = ((u % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const r = 4 * (1 - Math.cos(u) / 2);
+    const cx = 6 * Math.cos(u) * (1 + Math.sin(u));
+    if (u < Math.PI) return [cx + r * Math.cos(u) * Math.cos(v), -(16 * Math.sin(u) + r * Math.sin(u) * Math.cos(v)), r * Math.sin(v)];
+    return [cx - r * Math.cos(v), -16 * Math.sin(u), r * Math.sin(v)];
+  };
+  const positions = [];
+  for (let i = 0; i < nu; i++) {
+    const u = seam + (i / nu) * 2 * Math.PI;
+    // a full turn in u lands on (u, π − v); half-step v samples keep that map on the grid: j → nv/2 − 1 − j
+    const wrapped = u >= 2 * Math.PI;
+    for (let j = 0; j < nv; j++) {
+      const v = ((j + 0.5) / nv) * 2 * Math.PI;
+      positions.push(point(u, wrapped ? Math.PI - v : v));
+    }
+  }
+  const id = (i, j) => {
+    let jj = ((j % nv) + nv) % nv;
+    if (i >= nu) {
+      i -= nu;
+      jj = (((nv / 2 - 1 - jj) % nv) + nv) % nv;
+    }
+    return i * nv + jj;
+  };
+  const triangles = [];
+  for (let i = 0; i < nu; i++) {
+    for (let j = 0; j < nv; j++) {
+      triangles.push([id(i, j), id(i + 1, j), id(i + 1, j + 1)], [id(i, j), id(i + 1, j + 1), id(i, j + 1)]);
+    }
+  }
+  return normalizeMesh({ positions, triangles }, radius);
+}
+
 // Cell graph of a mesh partitioned into cells (cellOfTriangle[t] = cell id): two cells are neighbours when
 // they share a vertex ('vertex', = Moore/8-neighbourhood on a quad grid) or an edge ('edge', = von Neumann/4).
 // Topology comes from shared vertex ids only, so seams/twists (torus, Möbius, Klein) need no special case,

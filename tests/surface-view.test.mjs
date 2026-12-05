@@ -61,7 +61,7 @@ export const tests = {
     range[0] = -99;
     assert(next.vertices.range[0] === -2 && previous.faces.visible && next.edges.width === 3, 'immutable independent state');
     for (const patch of [{ edges: { angle: NaN } }, { faces: { opacity: 2 } }, { vertices: { range: [2, 1] } },
-      { faces: { source: 'texture' } }, { edges: { visible: 1 } }, { edges: { typo: 2 } }]) {
+      { faces: { source: 'texture' } }, { edges: { visible: 1 } }, { edges: { typo: 2 } }, { faces: { xray: 1 } }]) {
       let thrown = false;
       try { surfaceSettings(patch); } catch (e) { thrown = e instanceof Error; }
       assert(thrown, 'invalid settings fail explicitly');

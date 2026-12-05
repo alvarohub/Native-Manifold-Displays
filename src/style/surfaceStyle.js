@@ -6,7 +6,7 @@ export const FACE_SOURCES = {
 export const VERTEX_SOURCES = { plain: 'Fixed colour', deficit: 'Interior angle deficit', K: 'Gaussian curvature K' };
 
 const defaults = {
-  faces: { visible: true, color: '#9aa6ba', opacity: 1, source: 'plain', map: 'diverging', range: null },
+  faces: { visible: true, color: '#9aa6ba', opacity: 1, xray: false, source: 'plain', map: 'diverging', range: null },
   edges: { visible: false, color: '#6f84aa', opacity: 0.45, width: 1, mode: 'all', angle: 1, fade: 0, source: 'plain' },
   vertices: { visible: false, color: '#ffd27b', opacity: 0.8, size: 0.015, source: 'deficit', map: 'diverging', range: null },
   lights: { visible: true, color: '#fff4e0', opacity: 1, count: 2, intensity: 1.4, angle: 42, azimuth: 35, ambient: 0.55 },
@@ -45,6 +45,7 @@ export function surfaceSettings(patch = {}, current = defaults) {
         !settings.range.every(Number.isFinite) || settings.range[0] >= settings.range[1])) throw new Error(`${part}.range must be null or [min,max] with min < max`);
     }
   }
+  if (typeof result.faces.xray !== 'boolean') throw new Error('faces.xray must be boolean');
   if (!Number.isFinite(result.vertices.size) || result.vertices.size <= 0 || result.vertices.size > 1) throw new Error('vertices.size must be in (0,1] surface units');
   return structuredClone(result);
 }

@@ -58,6 +58,6 @@ p5's WEBGL world is mirror-handed (screen *y* points down). The addon corrects t
 
 ## Which surface helpers exist?
 
-`cubeSurface`, `torusSurface`, `icosphereSurface`, `tetrahedronSurface`, `dodecahedronSurface`, `stellatedDodecahedronSurface`, `twistedTriTorusSurface`, `mobiusSurface` (smooth analytic band), `elasticMobiusSurface`, `paperMobiusSurface` (developable paper band), `kleinBottleSurface`, `importSurface` (OBJ/STL). Any triangle mesh works: `Surface.fromMesh({ positions, triangles })`.
+`cubeSurface`, `torusSurface`, `icosphereSurface`, `tetrahedronSurface`, `dodecahedronSurface`, `stellatedDodecahedronSurface`, `twistedTriTorusSurface`, `mobiusSurface` (smooth analytic band), `elasticMobiusSurface`, `paperMobiusSurface` (developable paper band), `kleinBottleSurface` (glass bottle), `figure8KleinSurface`, `importSurface` / `loadSurface` (OBJ/STL). Any triangle mesh works: `Surface.fromMesh({ positions, triangles })`.
 
 Dynamic surfaces (a membrane on springs, as in the original "Möbius equalizer") are on the [roadmap](./roadmap.md): the intrinsic data model is ready for them, the current renderer assumes a static mesh.

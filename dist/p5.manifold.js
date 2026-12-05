@@ -67,6 +67,7 @@
     gaussianCurvatureAt: () => gaussianCurvatureAt,
     geodesicBetween: () => geodesicBetween,
     geodesicFilmstrip: () => geodesicFilmstrip,
+    glassKleinMesh: () => glassKleinMesh,
     gridRibbonPatch: () => gridRibbonPatch,
     holonomy: () => holonomy,
     icosphereMesh: () => icosphereMesh,
@@ -1032,6 +1033,39 @@
       }
     }
     return { positions, triangles };
+  }
+  function glassKleinMesh(nu = 144, nv = 36, { radius = 1.4, seam = 1.75 * Math.PI } = {}) {
+    const point = (u, v) => {
+      u = (u % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      const r = 4 * (1 - Math.cos(u) / 2);
+      const cx = 6 * Math.cos(u) * (1 + Math.sin(u));
+      if (u < Math.PI) return [cx + r * Math.cos(u) * Math.cos(v), -(16 * Math.sin(u) + r * Math.sin(u) * Math.cos(v)), r * Math.sin(v)];
+      return [cx - r * Math.cos(v), -16 * Math.sin(u), r * Math.sin(v)];
+    };
+    const positions = [];
+    for (let i = 0; i < nu; i++) {
+      const u = seam + i / nu * 2 * Math.PI;
+      const wrapped = u >= 2 * Math.PI;
+      for (let j = 0; j < nv; j++) {
+        const v = (j + 0.5) / nv * 2 * Math.PI;
+        positions.push(point(u, wrapped ? Math.PI - v : v));
+      }
+    }
+    const id = (i, j) => {
+      let jj = (j % nv + nv) % nv;
+      if (i >= nu) {
+        i -= nu;
+        jj = ((nv / 2 - 1 - jj) % nv + nv) % nv;
+      }
+      return i * nv + jj;
+    };
+    const triangles = [];
+    for (let i = 0; i < nu; i++) {
+      for (let j = 0; j < nv; j++) {
+        triangles.push([id(i, j), id(i + 1, j), id(i + 1, j + 1)], [id(i, j), id(i + 1, j + 1), id(i, j + 1)]);
+      }
+    }
+    return normalizeMesh({ positions, triangles }, radius);
   }
   function cellAdjacency(mesh, cellOfTriangle, { by = "vertex" } = {}) {
     const nCells = Math.max(...cellOfTriangle) + 1;
@@ -3792,7 +3826,7 @@
   };
   var VERTEX_SOURCES = { plain: "Fixed colour", deficit: "Interior angle deficit", K: "Gaussian curvature K" };
   var defaults = {
-    faces: { visible: true, color: "#9aa6ba", opacity: 1, source: "plain", map: "diverging", range: null },
+    faces: { visible: true, color: "#9aa6ba", opacity: 1, xray: false, source: "plain", map: "diverging", range: null },
     edges: { visible: false, color: "#6f84aa", opacity: 0.45, width: 1, mode: "all", angle: 1, fade: 0, source: "plain" },
     vertices: { visible: false, color: "#ffd27b", opacity: 0.8, size: 0.015, source: "deficit", map: "diverging", range: null },
     lights: { visible: true, color: "#fff4e0", opacity: 1, count: 2, intensity: 1.4, angle: 42, azimuth: 35, ambient: 0.55 }
@@ -3829,6 +3863,7 @@
         if (settings.range !== null && (!Array.isArray(settings.range) || settings.range.length !== 2 || !settings.range.every(Number.isFinite) || settings.range[0] >= settings.range[1])) throw new Error(`${part}.range must be null or [min,max] with min < max`);
       }
     }
+    if (typeof result.faces.xray !== "boolean") throw new Error("faces.xray must be boolean");
     if (!Number.isFinite(result.vertices.size) || result.vertices.size <= 0 || result.vertices.size > 1) throw new Error("vertices.size must be in (0,1] surface units");
     return structuredClone(result);
   }
@@ -3924,7 +3959,7 @@
     return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
   }
   var P5_DEFAULT_STYLE = {
-    faces: { visible: true, color: "#34465c", opacity: 1, source: "plain", map: "diverging", range: null },
+    faces: { visible: true, color: "#34465c", opacity: 1, xray: false, source: "plain", map: "diverging", range: null },
     edges: { visible: true, color: "#8196b1", opacity: 1, width: 1, mode: "feature", angle: 20, fade: 10, source: "plain" },
     vertices: { visible: false, color: "#ffd27b", opacity: 0.8, size: 0.015, source: "deficit", map: "diverging", range: null },
     lights: { visible: true, color: "#fff4e0", opacity: 1, count: 2, intensity: 1.4, angle: 42, azimuth: 35, ambient: 0.55 }
@@ -3944,10 +3979,17 @@
     fn.mobiusSurface = (R = 1.1, w = 0.5, nu = 96, nv = 8) => Surface.fromMesh(mobiusBandMesh(R, w, nu, nv, 1), { name: "mobius" });
     fn.elasticMobiusSurface = (R = 1.5, w = 0.8, nu = 96, nv = 8) => Surface.fromMesh(elasticMobiusMesh(R, w, nu, nv), { name: "mobiusElastic" });
     fn.paperMobiusSurface = (L = 7, w = 0.6, nu = 64) => Surface.fromMesh(paperMobiusMesh(L, w, nu), { name: "mobiusPaper" });
-    fn.kleinBottleSurface = (R = 1, r = 0.4, nu = 96, nv = 36) => Surface.fromMesh(kleinBottleMesh(R, r, nu, nv), { name: "klein" });
+    fn.kleinBottleSurface = (nu = 144, nv = 36, options) => Surface.fromMesh(glassKleinMesh(nu, nv, options), { name: "klein" });
+    fn.figure8KleinSurface = (R = 1, r = 0.4, nu = 96, nv = 36) => Surface.fromMesh(kleinBottleMesh(R, r, nu, nv), { name: "kleinFigure8" });
     fn.importSurface = (filename, data, options) => {
       const { mesh, report } = importMesh(filename, data, options);
       return { surface: Surface.fromMesh(mesh, { name: filename }), mesh, report };
+    };
+    fn.loadSurface = async (url, options) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+      const filename = decodeURIComponent(new URL(url, document.baseURI).pathname.split("/").pop());
+      return fn.importSurface(filename, await response.arrayBuffer(), options);
     };
     fn.svgContours = (path, { width = 1 } = {}) => {
       if (!Number.isFinite(width) || width <= 0) throw new Error("SVG contour width must be positive");
@@ -4856,6 +4898,43 @@
               }
             }
             this._drawOverlays(showEdges, showVertices, overlay);
+          } else if (fSet.xray) {
+            this._drawOverlays(showEdges, showVertices, overlay);
+            const offset = gl.isEnabled(gl.POLYGON_OFFSET_FILL);
+            const factor = gl.getParameter(gl.POLYGON_OFFSET_FACTOR), units = gl.getParameter(gl.POLYGON_OFFSET_UNITS);
+            const prevDepthFunc = gl.getParameter(gl.DEPTH_FUNC);
+            const prevDepthMask = gl.getParameter(gl.DEPTH_WRITEMASK);
+            const cull = gl.isEnabled(gl.CULL_FACE), cullSide = gl.getParameter(gl.CULL_FACE_MODE);
+            const renderer = p._renderer;
+            const origApplyBlend = renderer?._applyColorBlend;
+            if (renderer && origApplyBlend) {
+              renderer._applyColorBlend = function(...args) {
+                const res = origApplyBlend.apply(this, args);
+                gl.depthMask(false);
+                return res;
+              };
+            }
+            try {
+              gl.depthMask(false);
+              gl.depthFunc(gl.LEQUAL);
+              gl.enable(gl.POLYGON_OFFSET_FILL);
+              gl.polygonOffset(1, 2);
+              p.noStroke();
+              p.fill(255);
+              gl.enable(gl.CULL_FACE);
+              for (const side of [gl.FRONT, gl.BACK]) {
+                gl.cullFace(side);
+                p.model(faceGeom);
+              }
+            } finally {
+              if (!cull) gl.disable(gl.CULL_FACE);
+              gl.cullFace(cullSide);
+              if (renderer && origApplyBlend) renderer._applyColorBlend = origApplyBlend;
+              gl.depthMask(prevDepthMask);
+              gl.depthFunc(prevDepthFunc);
+              gl.polygonOffset(factor, units);
+              if (!offset) gl.disable(gl.POLYGON_OFFSET_FILL);
+            }
           } else {
             const offset = gl.isEnabled(gl.POLYGON_OFFSET_FILL);
             const factor = gl.getParameter(gl.POLYGON_OFFSET_FACTOR), units = gl.getParameter(gl.POLYGON_OFFSET_UNITS);

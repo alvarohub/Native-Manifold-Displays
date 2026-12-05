@@ -62,7 +62,7 @@ console.log(walk.polyline.length, 'points, ended in face', walk.end.faceId);
 
 Generators (all return `{ positions, triangles }`):
 
-`cubeMesh`, `icosphereMesh`, `torusMesh`, `cylinderMesh`, `planeMesh`, `tetrahedronMesh`, `octahedronMesh`, `dodecahedronMesh`, `stellatedDodecahedronMesh`, `twistedTriTorusMesh`, **`mobiusBandMesh`** (smooth, analytic), `elasticMobiusMesh` (relaxed ribbon), `paperMobiusMesh` (developable paper strip), **`kleinBottleMesh`**.
+`cubeMesh`, `icosphereMesh`, `torusMesh`, `cylinderMesh`, `planeMesh`, `tetrahedronMesh`, `octahedronMesh`, `dodecahedronMesh`, `stellatedDodecahedronMesh`, `twistedTriTorusMesh`, **`mobiusBandMesh`** (smooth, analytic), `elasticMobiusMesh` (relaxed ribbon), `paperMobiusMesh` (developable paper strip), **`kleinBottleMesh`** (figure-8), **`glassKleinMesh`** (classic glass bottle, one sheet).
 
 Tools: `parseOBJ`, `parseSTL`, `importMesh(filename, data)`, `weldVertices`, `cleanMesh`, `orientTriangles`, `orientOutward`, `normalizeMesh`, `meshStats`, `writeBinarySTL`, `triangleNormal`, `triangleArea`, `cellAdjacency`.
 

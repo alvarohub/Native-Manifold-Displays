@@ -12,8 +12,9 @@ import {
   cylinderMesh,
   planeMesh,
   tetrahedronMesh,
+  glassKleinMesh,
 } from '../src/core/index.js';
-import { dot3, sub3, add3, scl3 } from '../src/core/vec.js';
+import { dot3, sub3, add3, scl3, len3 } from '../src/core/vec.js';
 
 const CUBE_OBJ = `
 # unit cube, quads, with uvs and a negative-index face
@@ -156,5 +157,19 @@ export const tests = {
       const ring = [1.5 * Math.cos(a), 1.5 * Math.sin(a), 0];
       assert(dot3(triangleNormal(torusM, f), sub3(c, ring)) > 0, `torus face ${f} wound inward`);
     });
+  },
+
+  'glass Klein bottle is one closed non-orientable sheet, seamless wherever the seam is placed'() {
+    for (const seam of [0, undefined, 0.6 * Math.PI]) {
+      const mesh = glassKleinMesh(72, 18, { seam });
+      const stats = meshStats(mesh);
+      assert(stats.closed && stats.euler === 0 && !stats.nonManifoldEdges, JSON.stringify(stats));
+      assert(!orientTriangles(structuredClone(mesh)).orientable, `seam ${seam}: should be non-orientable`);
+      const lengths = mesh.triangles.flatMap((t) =>
+        t.map((a, k) => len3(sub3(mesh.positions[a], mesh.positions[t[(k + 1) % 3]]))),
+      );
+      const sorted = [...lengths].sort((a, b) => a - b);
+      assert(sorted.at(-1) < 6 * sorted[sorted.length >> 1], `seam ${seam}: a glued edge spans the bottle`);
+    }
   },
 };

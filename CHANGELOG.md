@@ -11,5 +11,7 @@ First public release.
 - p5 addon: decals and vector contours are now upright and un-mirrored (p5's WEBGL world is mirror-handed; the frame is corrected once at the p5 boundary).
 - p5 addon: `createPlacement()` casts a ray through the canvas centre by default (or `{ x, y }` / an explicit ray).
 - p5 addon: smooth crease-angle shading (`createManifoldCanvas(surface, { smooth: 35 })`), `kleinBottleSurface()`, smooth analytic `mobiusSurface()` (the spring-relaxed band is now `elasticMobiusSurface()`).
+- `kleinBottleSurface()` is the classic "glass bottle" Klein bottle (`glassKleinMesh`): one closed, one-sided sheet. The figure-8 immersion is still available as `figure8KleinSurface()`.
+- p5 addon: `await loadSurface(url)` fetches and imports an OBJ/STL; `faces: { xray: true }` blends every sheet of a translucent surface so hidden sheets and the ink on them show through.
 - p5 addon accepts any p5 2.x (tested with 2.3.4) instead of exactly 2.3.4.
 - MIT license.
