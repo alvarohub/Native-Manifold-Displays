@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { assert } from './assert.mjs';
 import { mobiusBandMesh, torusMesh, cylinderMesh, kleinBottleMesh, cellAdjacency } from '../src/core/index.js';
-import { parseRule, lifeStep, PATTERNS } from '../examples/advanced/shared/life.js';
+import { parseLifeRule as parseRule, lifeStep, LIFE_PATTERNS as PATTERNS } from '../src/physics/index.js';
 
 const quads = (m) => m.triangles.map((_, t) => t >> 1);
 const counts = (adj) => [...new Set(adj.map((a) => a.length))].sort().join(',');

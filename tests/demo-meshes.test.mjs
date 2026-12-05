@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { assert, near } from './assert.mjs';
 import { MESHES } from '../examples/advanced/shared/meshes.js';
 import { buildLifeSurface, cellBorderEdges, buildCellRails } from '../examples/advanced/shared/surfaces.js';
-import { lifeStep, parseRule } from '../examples/advanced/shared/life.js';
+import { lifeStep, parseLifeRule as parseRule } from '../src/physics/index.js';
 import { importMesh, writeBinarySTL, Surface, cellAdjacency, planeMesh } from '../src/core/index.js';
 
 const bunnyOBJ = readFileSync(new URL('../assets/bunny.obj', import.meta.url), 'utf8');

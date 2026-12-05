@@ -5,7 +5,7 @@ import { cellAdjacency, meshStats, orientTriangles, Surface } from '../../../../
 import { appearanceControl } from '../../shared/appearance.js';
 import { surfacePanel } from '../../shared/surfacePanel.js';
 import { MESHES, fillMeshSelect, importMeshFile, describeImport, wireMeshImport, setCustomOption } from '../../shared/meshes.js';
-import { parseRule, lifeStep, PATTERNS } from '../../shared/life.js';
+import { parseLifeRule as parseRule, lifeStep, LIFE_PATTERNS as PATTERNS } from '../../../../src/physics/index.js';
 import { buildLifeSurface, cellBorderEdges } from '../../shared/surfaces.js';
 
 p5.registerAddon(manifoldAddon);

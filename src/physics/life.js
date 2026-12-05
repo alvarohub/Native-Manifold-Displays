@@ -2,7 +2,7 @@
 // the rule is Life-like "B…/S…": a dead cell is born with a count in B, a live one survives with a count in S.
 // On irregular graphs (5-neighbour rims, Voronoi cells) the same rule string means different physics — see IDEAS.
 
-export function parseRule(text) {
+export function parseLifeRule(text) {
   const m = /^\s*B(\d*)\s*\/\s*S(\d*)\s*$/i.exec(text);
   if (!m) return null;
   const set = (s) => new Set([...s].map(Number));
@@ -19,7 +19,7 @@ export function lifeStep(alive, adjacency, rule, out = new Uint8Array(alive.leng
 }
 
 // Classic patterns as [di, dj] offsets; i runs along the band/around the tube, j across it.
-export const PATTERNS = {
+export const LIFE_PATTERNS = {
   // lightweight spaceship travelling towards +i (period 4, 2 cells per period)
   lwss: [
     [0, 0],

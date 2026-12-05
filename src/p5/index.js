@@ -86,7 +86,9 @@ const P5_DEFAULT_STYLE = {
 
 // Explicit registration: p5.registerAddon(manifoldAddon), before creating sketches.
 export function manifoldAddon(p5, fn, lifecycles) {
-  if (p5.VERSION !== P5_VERSION) throw new Error(`This manifold pilot supports p5 ${P5_VERSION}; received ${p5.VERSION}`);
+  if (!String(p5.VERSION).startsWith('2.')) {
+    throw new Error(`p5.manifold needs p5 2.x (tested with ${P5_VERSION}); received ${p5.VERSION}`);
+  }
   const owners = new WeakMap();
   fn.cubeSurface = (size = 2, div = 1) => Surface.fromMesh(cubeMesh(size, div), { name: 'cube' });
   fn.torusSurface = (major = 1.4, minor = 0.5, nu = 64, nv = 32) =>
@@ -391,7 +393,7 @@ export function manifoldAddon(p5, fn, lifecycles) {
       };
     }
 
-    imprint(image, { placement, width, height, mode = 'unfold', depth } = {}) {
+    imprint(image, { placement, width, height, mode = 'geodesic', depth } = {}) {
       const frame = this.placementFrame(placement);
       if (!image || !Number.isFinite(image.width) || !Number.isFinite(image.height) || image.width <= 0 || image.height <= 0) {
         throw new Error('Imprint requires a p5 image or graphics buffer with positive dimensions');

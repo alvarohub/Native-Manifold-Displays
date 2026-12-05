@@ -1,0 +1,10 @@
+/* Shared look of every p5.manifold gallery example: one full-window canvas plus an optional caption. */
+html, body { margin: 0; height: 100%; background: #0f0f0f; overflow: hidden; }
+body { font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #c9d4e3; }
+canvas { display: block; touch-action: none; }
+.caption {
+  position: fixed; left: 12px; bottom: 10px; max-width: calc(100% - 24px);
+  pointer-events: none; text-shadow: 0 1px 3px #000;
+}
+.caption b { color: #fff; font-weight: 600; }
+.caption span { opacity: .7; }

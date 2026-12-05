@@ -1,0 +1,57 @@
+{
+  "name": "native-manifold-displays",
+  "version": "0.1.0",
+  "description": "Draw, imprint, simulate and sequence directly on triangle-mesh surfaces (cubes, tori, Möbius bands, Klein bottles…) in p5.js and three.js, with geodesics instead of projections.",
+  "keywords": [
+    "p5.js",
+    "p5js-addon",
+    "three.js",
+    "creative-coding",
+    "geodesic",
+    "manifold",
+    "mesh",
+    "generative-art",
+    "differential-geometry"
+  ],
+  "license": "MIT",
+  "author": "Alvaro Cassinelli",
+  "homepage": "https://alvarohub.github.io/Native-Manifold-Displays/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alvarohub/Native-Manifold-Displays.git"
+  },
+  "bugs": {
+    "url": "https://github.com/alvarohub/Native-Manifold-Displays/issues"
+  },
+  "type": "module",
+  "main": "./src/index.js",
+  "browser": "./dist/p5.manifold.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./core": "./src/core/index.js",
+    "./ink": "./src/ink/index.js",
+    "./physics": "./src/physics/index.js",
+    "./canvas": "./src/canvas/index.js",
+    "./p5": "./src/p5/index.js",
+    "./three/*": "./src/three/*",
+    "./dist/*": "./dist/*"
+  },
+  "files": [
+    "src",
+    "dist",
+    "docs",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/watch.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node tests/run.mjs",
+    "smoke": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2"
+  }
+}
