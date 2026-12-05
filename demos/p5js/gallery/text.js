@@ -18,7 +18,7 @@ function draw() {
   background(15);
   ambientLight(110);
   directionalLight(200, 200, 200, -1, 1, -1);
-  orbitControl();
+  display.orbit();
   placement.advance(0.0003 * min(deltaTime, 50));
   display.draw({ edges: false });
   display.imprint(picture, { placement, width: 0.9, mode: 'projection', depth: 0.2 });

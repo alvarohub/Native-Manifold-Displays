@@ -8,9 +8,8 @@ let display, placement, cam, fallbackFeed;
 
 function setup() {
   createCanvas(720, 500, WEBGL).parent('preview');
-  camera(3, -2.3, 3.5, 0, 0, 0, 0, 1, 0);
-  perspective(PI / 3, width / height, 0.1, 100);
   display = createManifoldCanvas(mobiusSurface());
+  display.fitView(); // move the camera so the whole band fills the view
   placement = display.createPlacement({ origin: [3, 0, 0], direction: [-1, 0, 0], heading: [0, 1, 0] });
   cam = createCapture(VIDEO);
   cam.size(320, 240);
@@ -22,20 +21,23 @@ function draw() {
   background(15);
   ambientLight(110);
   directionalLight(200, 200, 200, -1, 1, -1);
-  orbitControl();
+  display.orbit();
+  // Slide the frame along the band (a straightest geodesic). The motion is intrinsic:
+  // if it bumps into the band's rim or a mesh vertex, the library throws instead of
+  // leaving the surface — so just turn around and slide back.
   try {
     placement.advance((0.4 * min(deltaTime, 50)) / 1000);
   } catch {
-    placement.rotate(PI); // bounce off the rim or skip a vertex: reverse direction
+    placement.rotate(PI);
   }
   display.draw();
   const live = cam.elt.readyState >= 2 && cam.elt.videoWidth > 0;
   if (!live) drawRadar(fallbackFeed);
   // 'geodesic' unfolding wraps around the curved band; strict 'unfold' would throw (K ≠ 0).
   display.imprint(live ? cam : fallbackFeed, { placement, width: 0.7, mode: 'geodesic' });
-  const hand = display.placementFrame(placement).hand;
+  // placement.hand is the frame's handedness: −1 means we are on the "mirrored side" of the band.
   document.getElementById('hand').textContent =
-    `${hand > 0 ? '+1 (right-handed)' : '−1 (MIRRORED)'} — ${live ? 'live camera' : 'radar fallback (camera off?)'}`;
+    `${placement.hand > 0 ? '+1 (right-handed)' : '−1 (MIRRORED)'} — ${live ? 'live camera' : 'radar fallback (camera off?)'}`;
 }
 
 function drawRadar(g) {

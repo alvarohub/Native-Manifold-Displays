@@ -72,7 +72,7 @@ function hexToRgb(hex) {
 
 const P5_DEFAULT_STYLE = {
   faces: { visible: true, color: '#34465c', opacity: 1, source: 'plain', map: 'diverging', range: null },
-  edges: { visible: true, color: '#8196b1', opacity: 1, width: 1, mode: 'feature', angle: 0, fade: 0, source: 'plain' },
+  edges: { visible: true, color: '#8196b1', opacity: 1, width: 1, mode: 'feature', angle: 20, fade: 10, source: 'plain' },
   vertices: { visible: false, color: '#ffd27b', opacity: 0.8, size: 0.015, source: 'deficit', map: 'diverging', range: null },
   lights: { visible: true, color: '#fff4e0', opacity: 1, count: 2, intensity: 1.4, angle: 42, azimuth: 35, ambient: 0.55 },
 };
@@ -291,6 +291,52 @@ export function manifoldAddon(p5, fn, lifecycles) {
     createPlacement(options) {
       this.assertActive();
       return SurfacePlacement.fromRay(this.surface, options);
+    }
+
+    // PeasyCam-style orbiting: drag always follows the pointer (no up-vector flip at the
+    // poles, unlike p5's default constrained orbit), wheel zooms. Call once per draw().
+    orbit(sensitivity = 1) {
+      this.assertActive();
+      this.sketch.orbitControl(sensitivity, sensitivity, 1, { freeRotation: true });
+    }
+
+    // Frame the whole surface: keep the current view direction, move the camera so the
+    // bounding sphere fits the viewport (margin > 1 leaves breathing room).
+    fitView(margin = 1.1) {
+      this.assertActive();
+      const p = this.sketch;
+      const vs = this.surface.vertices;
+      const c = [0, 0, 0];
+      for (const v of vs) {
+        c[0] += v.position[0];
+        c[1] += v.position[1];
+        c[2] += v.position[2];
+      }
+      const n = vs.length || 1;
+      c[0] /= n;
+      c[1] /= n;
+      c[2] /= n;
+      let r = 0;
+      for (const v of vs) {
+        r = Math.max(r, Math.hypot(v.position[0] - c[0], v.position[1] - c[1], v.position[2] - c[2]));
+      }
+      const cam = p._renderer?._curCamera;
+      let dir = cam ? [cam.eyeX - c[0], cam.eyeY - c[1], cam.eyeZ - c[2]] : [1, -0.8, 1.1];
+      const len = Math.hypot(...dir);
+      if (len < 1e-6) dir = [1 / 1.7, -0.8 / 1.7, 1.1 / 1.7];
+      else dir = dir.map((v) => v / len);
+      const pm = p._renderer?.uPMatrix?.mat4;
+      const fovY = pm && pm[5] > 0 ? 2 * Math.atan(1 / pm[5]) : Math.PI / 3;
+      const dist = ((r || 1) / Math.sin(fovY / 2)) * margin;
+      // Same fov and aspect, but near/far scaled to the surface (p5's default clipping
+      // planes are pixel-scaled and would clip a unit-scale surface entirely).
+      p.perspective(fovY, p.width / p.height, dist / 100, dist * 100);
+      p.camera(
+        c[0] + dir[0] * dist, c[1] + dir[1] * dist, c[2] + dir[2] * dist,
+        c[0], c[1], c[2],
+        cam?.upX ?? 0, cam?.upY ?? 1, cam?.upZ ?? 0,
+      );
+      return this;
     }
 
     placementFrame(placement) {

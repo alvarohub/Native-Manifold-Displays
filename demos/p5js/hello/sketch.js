@@ -28,7 +28,7 @@ function draw() {
   background(15);
   ambientLight(110);
   directionalLight(200, 200, 200, -1, 1, -1);
-  orbitControl();
+  display.orbit();
   const dt = min(deltaTime, 50) / 1000;
   trianglePlace.advance(0.4 * dt);
   circlePlace.advance(0.6 * dt);

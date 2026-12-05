@@ -106,6 +106,10 @@ export class SurfacePlacement {
 
   get frame() { return structuredClone(this._frame); }
 
+  // Handedness of the frame (±1): flips after an odd number of orientation-reversing seam
+  // crossings (Möbius band, Klein bottle) — mirrored content when -1.
+  get hand() { return this._frame.hand ?? 1; }
+
   advance(distance) {
     if (!Number.isFinite(distance)) throw new Error('Motion distance must be finite');
     const frame = this._frame;

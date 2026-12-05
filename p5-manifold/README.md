@@ -115,7 +115,13 @@ Creates a manifold canvas bound to the current `p5` WEBGL sketch (automatically 
 - **`placement = display.createPlacement({ origin, direction, heading, scale = 1 })`**  
   Casts a 3D ray from `origin` along `direction` onto `surface` to establish an anchor `{faceId, x, y}`, and projects the 3D vector `heading` onto that chart's tangent plane.
 - **`placement.advance(distance)`**, **`placement.translate(dx, dy)`**, **`placement.rotate(angle)`**  
-  Moves or rotates the placement frame intrinsically along geodesics across chart seams.
+  Moves or rotates the placement frame intrinsically along geodesics across chart seams. Throws if the motion hits a boundary, cone vertex or stall — catch and reverse for bouncing demos.
+- **`placement.hand`**  
+  The frame's handedness (±1): −1 after an odd number of orientation-reversing seam crossings (Möbius band, Klein bottle), so imprinted content reads mirrored.
+- **`display.orbit(sensitivity = 1)`**  
+  PeasyCam-style camera orbiting (drag always follows the pointer, no up-vector flip at the poles; wheel zooms). A one-line replacement for `orbitControl()` in `draw()`.
+- **`display.fitView(margin = 1.1)`**  
+  Moves the camera (keeping its current direction) so the surface's bounding sphere fills the viewport. Call once in `setup()` after `createManifoldCanvas(...)` instead of hand-tuning `camera(...)`.
 - **`display.imprint(p5GraphicsOrImage, { placement, width, height, mode = 'unfold', depth })`**  
   Clips and textures a `p5.Graphics`, `p5.Image`, or live `p5.MediaElement` (`createCapture(VIDEO)`, `createVideo`) patch centered at `placement` with surface dimensions `width × height`. Modes: `'unfold'` (strict isometry, throws on cone vertices), `'geodesic'` (relaxed unfold for curved/open supports), `'projection'` (tangent-plane, extrinsic).
 - **`display.contours(contours, { placement, frame, mode = 'patch', width, height, depth, stroke, strokeWidth, showGap })`**  

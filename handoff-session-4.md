@@ -82,3 +82,24 @@ Tests: `node tests/run.mjs` (`77 passed, 0 failed`).
   minimal p5 ribbon sketches; a video input could also feed the sequencer/blobchain demos; the
   three.js video studio could record/export the wrapped result. p5 gallery examples should stay
   short and idiomatic — new features land as ~30–60 line `setup()`/`draw()` sketches, not panels.
+
+## 3. p5 Look & Feel Pass (post-commit feedback)
+
+- **Corrugated band fixed**: `P5_DEFAULT_STYLE.edges` in [p5-manifold/index.js](p5-manifold/index.js)
+  now uses `mode: 'feature'` with a 20° threshold (+10° fade), so only true creases and boundary
+  rims are drawn — the dense triangulation/ribs on relaxed meshes (elastic Möbius) no longer show.
+  Same convention as the three.js demos (which hide/suppress coplanar diagonals).
+- **`display.orbit(sensitivity)`**: PeasyCam-style orbiting for sketches — `orbitControl(s, s, 1, {
+  freeRotation: true })`. p5's default constrained `_orbit` inverts the up vector at the poles,
+  which reversed horizontal drag when upside-down; `freeRotation` always follows the pointer.
+  (The three.js demos keep their drag-ball control with rim spin — not ported, per direction.)
+- **`display.fitView(margin = 1.1)`**: frames the surface's bounding sphere (keeps view direction;
+  also sets near/far planes scaled to the surface — p5's default pixel-scale clipping planes
+  otherwise hide a unit-scale surface entirely). Used by the video sketch instead of hand-tuned
+  `camera(...)`/`perspective(...)` numbers.
+- **`placement.hand` getter** ([manifold-canvas/placement.js](manifold-canvas/placement.js)):
+  frame handedness ±1 directly on the placement — sketches read `placement.hand` instead of
+  `display.placementFrame(placement).hand`.
+- All five classic p5 sketches (hello, circle, text, svg, video) now use `display.orbit()`;
+  the video sketch is the readability reference, with comments explaining the intrinsic-motion
+  try/catch bounce and the handedness readout.
