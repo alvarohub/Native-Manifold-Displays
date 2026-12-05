@@ -1,7 +1,7 @@
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, cubeMesh, icosphereMesh } from '../manifold-core/index.js';
-import { ParticleSystem, pairForce, springForce, uniformField } from '../manifold-physics/index.js';
-import { sub3, len3, norm3, dot3 } from '../manifold-core/src/vec.js';
+import { Surface, cubeMesh, icosphereMesh } from '../src/core/index.js';
+import { ParticleSystem, pairForce, springForce, uniformField } from '../src/physics/index.js';
+import { sub3, len3, norm3, dot3 } from '../src/core/vec.js';
 
 function anneal(sys, { steps, dt, T0, substeps = 1 }) {
   for (let i = 0; i < steps; i++) {

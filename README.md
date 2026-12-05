@@ -28,7 +28,7 @@ subset as future targets. AR/VR, projectors and hardware should consume the
 same surface state through separate output adapters. Dynamic surfaces
 (including water simulations) require explicit update/state-transfer semantics;
 they are not already supported by the static-mesh implementation.
-See [the motivation and adapter strategy](docs/LIBRARY_PLAN.md#21-motivation-the-canvas-is-the-support-not-a-rectangular-viewport).
+See [the motivation and adapter strategy](./docs/project/LIBRARY_PLAN.md#21-motivation-the-canvas-is-the-support-not-a-rectangular-viewport).
 
 ## Contents
 
@@ -46,8 +46,8 @@ See [the motivation and adapter strategy](docs/LIBRARY_PLAN.md#21-motivation-the
   explicit placement frames and seam-preserving turtle traces.
 - `p5-manifold/` — experimental p5 2.3.4 addon, registered explicitly with
   `p5.registerAddon(manifoldAddon)`. No p5 dependency enters the pure libraries.
-  See the dedicated [`p5-manifold/README.md`](p5-manifold/README.md) manual.
-- `paper/` — [`paper/NATIVE_MANIFOLD_DISPLAYS.md`](paper/NATIVE_MANIFOLD_DISPLAYS.md),
+  See the dedicated [`p5-manifold/README.md`](./docs/api/p5.md) manual.
+- `paper/` — [`paper/NATIVE_MANIFOLD_DISPLAYS.md`](./paper/NATIVE_MANIFOLD_DISPLAYS.md),
   the SIGGRAPH-style technical monograph covering the intrinsic atlas, the
   FBO-free Native Manifold GPU pipeline (geodesic bounding strips, Fermi
   coordinate fragment shaders, Manifold SDFs, and the Curved Retina), 2D
@@ -74,14 +74,14 @@ See [the motivation and adapter strategy](docs/LIBRARY_PLAN.md#21-motivation-the
   `http://localhost:8001/demos/particles/`, `.../demos/imprint/` or `.../demos/life/`.
 - All three demos use the surface catalog in `demos/shared/meshes.js`,
   including **Stanford bunny (3,674 triangles)**. Its local
-  [OBJ file](demos/assets/bunny.obj) can also be selected with **Load mesh**
+  [OBJ file](./assets/bunny.obj) can also be selected with **Load mesh**
   or dropped onto any demo to test import. The bunny has fixed resolution;
   detail/row/column controls do not resample it. Life switches grid-only seeds
   to **random 30%** for triangle layouts; click cells to edit, or choose empty.
   Start with vertex neighbours and B3/S23 to see activity; edge neighbours
   give three neighbours per closed triangle and very different dynamics.
   Neither mode promises classic Conway gliders. Updates run on the CPU;
-  rendering uses WebGL. See [asset provenance](docs/REFERENCES.md#sample-mesh-stanford-bunny).
+  rendering uses WebGL. See [asset provenance](./docs/background/REFERENCES.md#sample-mesh-stanford-bunny).
 - Projects that will build on this library (each in its own repo): `docs/PROJECTS_USING_THE_LIBRARY.md`.
 - `demos/threeJS/video/` — **Live Video & Image Imprint**: live webcam, video/image
   files, or animated procedural feeds texture-mapped onto any surface as a movable
@@ -160,9 +160,9 @@ All new sketches use perspective; the original pilot is unchanged.
 
 ```js
 import p5 from 'https://cdn.jsdelivr.net/npm/p5@2.3.4/lib/p5.esm.js';
-import { manifoldAddon } from './p5-manifold/index.js';
-import { Surface, cubeMesh } from './manifold-core/index.js';
-import { frameFromPoint, rectContour } from './manifold-ink/index.js';
+import { manifoldAddon } from './src/p5/index.js';
+import { Surface, cubeMesh } from './src/core/index.js';
+import { frameFromPoint, rectContour } from './src/ink/index.js';
 
 p5.registerAddon(manifoldAddon); // Before constructing sketches.
 new p5(p => {
@@ -251,7 +251,7 @@ Before reading the examples, note that our demos use **two different rendering
 mechanisms** depending on whether the input is **vector geometry** or an
 **already-rasterized 2D pixel buffer** (and both differ from a persistent
 Manifold Framebuffer; see the full architectural breakdown in
-[`docs/MANIFOLD_DISPLAY_IDEA.md`](docs/MANIFOLD_DISPLAY_IDEA.md#architecture-of-a-native-manifold-rendering-pipeline--framebuffer)):
+[`docs/MANIFOLD_DISPLAY_IDEA.md`](./docs/background/MANIFOLD_DISPLAY_IDEA.md#architecture-of-a-native-manifold-rendering-pipeline--framebuffer)):
 
 | Method & API | Input | Uses Textures? | How it works & why |
 | :--- | :--- | :--- | :--- |
@@ -395,7 +395,7 @@ These are distinct operations:
   **This automatic fallback is a known unresolved defect, not the intended
   geodesic solution.** The proposed replacement is one shortest-path solver
   shared by distance queries, forces and drawing, while keeping straightest
-  tracing for motion. See [GEODESIC_MOTION.md, Part III](docs/GEODESIC_MOTION.md#part-iii--straightest-motion-versus-shortest-connections)
+  tracing for motion. See [GEODESIC_MOTION.md, Part III](./docs/background/GEODESIC_MOTION.md#part-iii--straightest-motion-versus-shortest-connections)
   for cone semantics, the current transport defect and the deferred MMP
   candidate (no geometry-central dependency; not yet implemented).
   Particle trails retain intermediate triangle-edge crossings instead of

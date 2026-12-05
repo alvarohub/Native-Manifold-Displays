@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Particles on a surface — Native Manifold Displays</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0a0d12;
+        color: #d8dde6;
+        overflow: hidden;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+      #app canvas {
+        display: block;
+        touch-action: none;
+      }
+      .panel {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        width: 300px;
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
+        background: rgba(14, 18, 26, 0.88);
+        border: 1px solid #2a3140;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13px;
+        backdrop-filter: blur(6px);
+      }
+      .panel.collapsed > *:not(.head) {
+        display: none;
+      }
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .head h1 {
+        font-size: 15px;
+        margin: 0 0 6px;
+        font-weight: 600;
+      }
+      .head button {
+        background: none;
+        border: 1px solid #3a4356;
+        color: #aab3c2;
+        border-radius: 6px;
+        padding: 2px 8px;
+        cursor: pointer;
+      }
+      fieldset {
+        border: 1px solid #2a3140;
+        border-radius: 8px;
+        margin: 10px 0;
+        padding: 8px 10px;
+      }
+      legend {
+        color: #9fb3d9;
+        padding: 0 4px;
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 92px 1fr 48px;
+        gap: 8px;
+        align-items: center;
+        margin: 5px 0;
+      }
+      .row label {
+        color: #aab3c2;
+      }
+      .row output {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: #e6ebf2;
+      }
+      .row select,
+      .row input[type='text'] {
+        grid-column: 2 / 4;
+        background: #121722;
+        color: #e6ebf2;
+        border: 1px solid #2a3140;
+        border-radius: 6px;
+        padding: 3px 6px;
+      }
+      .row input[type='range'] {
+        width: 100%;
+      }
+      .row input[type='color'] {
+        width: 40px;
+        height: 22px;
+        padding: 0;
+        border: 1px solid #2a3140;
+        border-radius: 4px;
+        background: none;
+        cursor: pointer;
+      }
+      .row.check {
+        grid-template-columns: 1fr auto;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 6px 0;
+      }
+      .buttons button {
+        background: #1a2230;
+        color: #e6ebf2;
+        border: 1px solid #2f3a4e;
+        border-radius: 6px;
+        padding: 5px 10px;
+        cursor: pointer;
+      }
+      .buttons button.on {
+        background: #2b5fd9;
+        border-color: #4a7df0;
+      }
+      .readout {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 11.5px;
+        color: #9fb3d9;
+        white-space: pre-wrap;
+        line-height: 1.45;
+      }
+      .hint {
+        color: #7f8a9c;
+        font-size: 11.5px;
+        margin-top: 8px;
+        line-height: 1.4;
+      }
+      a {
+        color: #8fb4ff;
+      }
+      #drop {
+        position: fixed;
+        inset: 0;
+        display: none;
+        place-items: center;
+        background: rgba(43, 95, 217, 0.25);
+        font-size: 22px;
+        pointer-events: none;
+      }
+      body.dragging #drop {
+        display: grid;
+      }
+    </style>
+    <script src="../../shared/libLoader.js"></script>
+    <script>
+      NMDLibs.boot({ imports: NMDLibs.threeImports('../../../../vendor/three/'), main: './main.js' });
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="drop">drop an .obj or .stl file</div>
+    <section id="panel" class="panel">
+      <div class="head">
+        <h1>Particles on a surface</h1>
+        <button id="collapse" title="collapse panel">–</button>
+      </div>
+
+      <fieldset>
+        <legend>Surface</legend>
+        <div class="row">
+          <label for="mesh">mesh</label
+          ><select id="mesh"></select>
+        </div>
+        <div class="row">
+          <label for="subdiv">detail</label><input id="subdiv" type="range" min="0" max="5" step="1" value="3" /><output
+            id="subdivOut"
+            >3</output
+          >
+        </div>
+        <div class="buttons"><button id="loadMesh">Load mesh… (.obj / .stl)</button></div>
+        <div class="hint">
+          Your own object: pick a file or drop it on the page. It is welded, cleaned (degenerate/duplicate triangles),
+          oriented and scaled to fit. Non-orientable and open surfaces work; non-manifold edges are left unglued.
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Particles</legend>
+        <div class="row">
+          <label for="count">count N</label
+          ><input id="count" type="range" min="1" max="400" step="1" value="12" /><output id="countOut">12</output>
+        </div>
+        <div class="row">
+          <label for="speed">initial speed</label
+          ><input id="speed" type="range" min="0" max="2" step="0.05" value="0" /><output id="speedOut">0</output>
+        </div>
+        <div class="row">
+          <label for="readBy">particle reads</label
+          ><select id="readBy">
+            <option value="K">Gaussian curvature here</option>
+            <option value="kn" selected>normal curvature along motion κₙ</option>
+            <option value="tau">geodesic torsion τ_g</option>
+            <option value="field">test field</option>
+            <option value="speed">own speed</option>
+          </select>
+        </div>
+        <div class="row check"><label for="trails">trails</label><input id="trails" type="checkbox" checked /></div>
+        <div class="row">
+          <label for="trailLen">trail length</label
+          ><input id="trailLen" type="range" min="10" max="600" step="10" value="200" /><output id="trailLenOut"
+            >200</output
+          >
+        </div>
+        <div class="row">
+          <label for="trailOpacity">trail visibility</label
+          ><input id="trailOpacity" type="range" min="0" max="1" step="0.01" value="0.85" /><output id="trailOpacityOut"
+            >0.85</output
+          >
+        </div>
+        <div class="buttons">
+          <button id="reseed">reseed</button>
+          <button id="run" class="on">running</button>
+          <button id="stepOnce">step</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Forces (along the surface)</legend>
+        <div class="row">
+          <label for="repel">repulsion</label
+          ><input id="repel" type="range" min="0" max="2" step="0.01" value="0.4" /><output id="repelOut">0.40</output>
+        </div>
+        <div class="row">
+          <label for="law">law</label
+          ><select id="law">
+            <option value="inverseSquare" selected>1 / d²</option>
+            <option value="inverse">1 / d</option>
+            <option value="linear">1 − d/R</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="radius">cutoff R</label
+          ><input id="radius" type="range" min="0.2" max="6" step="0.1" value="4" /><output id="radiusOut">4.0</output>
+        </div>
+        <div class="row">
+          <label for="drag">drag</label><input id="drag" type="range" min="0" max="5" step="0.05" value="1.5" /><output
+            id="dragOut"
+            >1.50</output
+          >
+        </div>
+        <div class="row">
+          <label for="gravity">gravity (−z)</label
+          ><input id="gravity" type="range" min="0" max="5" step="0.05" value="0" /><output id="gravityOut"
+            >0.00</output
+          >
+        </div>
+        <div class="row">
+          <label for="temp">temperature</label
+          ><input id="temp" type="range" min="0" max="2" step="0.01" value="0" /><output id="tempOut">0.00</output>
+        </div>
+        <div class="buttons">
+          <button id="anneal">anneal (hot → cold)</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Free particle (geodesic)</legend>
+        <div class="row check">
+          <label for="freeMode">forces off (pure inertia → geodesic)</label><input id="freeMode" type="checkbox" />
+        </div>
+        <div class="hint">shift-click the surface: drop a particle moving along the screen's horizontal</div>
+        <div class="buttons">
+          <button id="clearAll">clear all particles</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Connections between particles</legend>
+        <div class="row check">
+          <label for="linkChords">straight lines in 3D (chords)</label><input id="linkChords" type="checkbox" />
+        </div>
+        <div class="row check">
+          <label for="linkGeo">surface paths (geodesic / edge fallback)</label><input id="linkGeo" type="checkbox" />
+        </div>
+        <div class="row">
+          <label for="linkK">neighbours k</label
+          ><input id="linkK" type="range" min="1" max="12" step="1" value="5" /><output id="linkKOut">5</output>
+        </div>
+        <div class="row">
+          <label for="linkMax">max distance</label
+          ><input id="linkMax" type="range" min="0.1" max="4" step="0.05" value="1.6" /><output id="linkMaxOut"
+            >1.60</output
+          >
+        </div>
+        <div class="hint">
+          Each particle links to its k nearest neighbours by <em>surface</em> distance. With 12 repellers on a sphere
+          and k = 5 the chords draw an icosahedron. Distances/forces use approximate local unfoldings, not an exact
+          shortest-path solver. Failed connection shooting uses a mesh-edge route that reaches both particles;
+          counts are shown below. Each swatch button opens independent colour, opacity and line-width controls.
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Appearance</legend>
+        <div class="row">
+          <label for="pStyle">particles</label
+          ><select id="pStyle">
+            <option value="sphere" selected>little spheres</option>
+            <option value="disk">disks lying on the surface</option>
+            <option value="none">hidden</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="pSize">size</label><input id="pSize" type="range" min="0.1" max="4" step="0.05" value="0.6" /><output
+            id="pSizeOut"
+          ></output>
+        </div>
+        <div class="row">
+          <label for="pColorMode">particle colour</label
+          ><select id="pColorMode" style="grid-column: 2 / 3">
+            <option value="read">by reading</option>
+            <option value="fixed" selected>fixed</option></select>
+        </div>
+        <div class="row">
+          <label for="pColor">particle colour</label><span></span><input id="pColor" type="color" value="#e6ebf2" />
+        </div>
+        <div class="hint">RGBA controls: colour + opacity, and line width in pixels. Rear geometry is attenuated by surface opacity.</div>
+        <div class="row">
+          <label for="trailW">trails</label><input id="trailW" type="range" min="0.5" max="8" step="0.25" value="1.5" /><input
+            id="trailC"
+            type="color"
+            value="#ffd27b"
+          />
+        </div>
+        <div class="row check">
+          <label for="trailByParticle">trails take the particle's colour</label
+          ><input id="trailByParticle" type="checkbox" checked />
+        </div>
+        <div class="row">
+          <label for="chordW">chords (3D)</label><input id="chordW" type="range" min="0.5" max="8" step="0.25" value="1.5" /><input
+            id="chordC"
+            type="color"
+            value="#ffd27b"
+          />
+        </div>
+        <div class="row">
+          <label for="geoW">geodesic links</label><input id="geoW" type="range" min="0.5" max="8" step="0.25" value="2" /><input
+            id="geoC"
+            type="color"
+            value="#7be0ff"
+          />
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Readout</legend>
+        <div class="readout" id="readout"></div>
+      </fieldset>
+
+      <div class="hint">
+        Drag = turn the object like a ball; drag on the faint circle = spin about the view axis; wheel = zoom;
+        right-drag = pan. Particles move on straightest geodesics; forces use approximate unfolded
+        surface distances, not exact global shortest paths or 3D chords. Part of
+        <a href="https://github.com/alvarohub/Native-Manifold-Displays">Native Manifold Displays</a>.
+      </div>
+    </section>
+  </body>
+</html>

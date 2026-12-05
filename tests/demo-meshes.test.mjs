@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { assert, near } from './assert.mjs';
-import { MESHES } from '../demos/shared/meshes.js';
-import { buildLifeSurface, cellBorderEdges, buildCellRails } from '../demos/shared/surfaces.js';
-import { lifeStep, parseRule } from '../demos/shared/life.js';
-import { importMesh, writeBinarySTL, Surface, cellAdjacency, planeMesh } from '../manifold-core/index.js';
+import { MESHES } from '../examples/advanced/shared/meshes.js';
+import { buildLifeSurface, cellBorderEdges, buildCellRails } from '../examples/advanced/shared/surfaces.js';
+import { lifeStep, parseRule } from '../examples/advanced/shared/life.js';
+import { importMesh, writeBinarySTL, Surface, cellAdjacency, planeMesh } from '../src/core/index.js';
 
-const bunnyOBJ = readFileSync(new URL('../demos/assets/bunny.obj', import.meta.url), 'utf8');
+const bunnyOBJ = readFileSync(new URL('../assets/bunny.obj', import.meta.url), 'utf8');
 
 export const tests = {
   'demo meshes: all five Platonic solids retain regular faces and closed topology'() {
@@ -82,7 +82,7 @@ export const tests = {
       assert(failed, 'failed fetch is explicit');
       globalThis.fetch = async (url) => {
         requests++;
-        assert(url.pathname.endsWith('/demos/assets/bunny.obj'), 'module-relative local OBJ');
+        assert(url.pathname.endsWith('/assets/bunny.obj'), 'module-relative local OBJ');
         return { ok: true, text: async () => bunnyOBJ };
       };
       await Promise.all([MESHES.bunny.load(), MESHES.bunny.load()]);

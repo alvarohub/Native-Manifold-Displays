@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live Video &amp; Image Imprint — Native Manifold Displays</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #0a0d12;
+        color: #d8dde6;
+        overflow: hidden;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+      #app canvas {
+        display: block;
+        touch-action: none;
+      }
+      .panel {
+        position: fixed;
+        top: 12px;
+        right: 12px;
+        width: 324px;
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
+        background: rgba(14, 18, 26, 0.88);
+        border: 1px solid #2a3140;
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13px;
+        backdrop-filter: blur(6px);
+      }
+      .panel.collapsed > *:not(.head) {
+        display: none;
+      }
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+      }
+      .head h1 {
+        font-size: 15px;
+        margin: 0 0 6px;
+        font-weight: 600;
+      }
+      .head button {
+        background: none;
+        border: 1px solid #3a4356;
+        color: #aab3c2;
+        border-radius: 6px;
+        padding: 2px 8px;
+        cursor: pointer;
+      }
+      fieldset {
+        border: 1px solid #2a3140;
+        border-radius: 8px;
+        margin: 10px 0;
+        padding: 8px 10px;
+      }
+      legend {
+        color: #9fb3d9;
+        padding: 0 4px;
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 94px 1fr 48px;
+        gap: 8px;
+        align-items: center;
+        margin: 5px 0;
+      }
+      .row label {
+        color: #aab3c2;
+      }
+      .row output {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        color: #e6ebf2;
+      }
+      .row select,
+      .row input[type='text'] {
+        grid-column: 2 / 4;
+        background: #121722;
+        color: #e6ebf2;
+        border: 1px solid #2a3140;
+        border-radius: 6px;
+        padding: 3px 6px;
+        font: inherit;
+      }
+      .row input[type='range'] {
+        width: 100%;
+      }
+      .row.check {
+        grid-template-columns: 1fr auto;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 6px 0;
+      }
+      .buttons button {
+        background: #1a2230;
+        color: #e6ebf2;
+        border: 1px solid #2f3a4e;
+        border-radius: 6px;
+        padding: 5px 10px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .buttons button:hover {
+        border-color: #4a7df0;
+      }
+      .buttons button.on {
+        background: #2b5fd9;
+        border-color: #4a7df0;
+      }
+      .preview-box {
+        position: relative;
+        margin: 6px 0;
+        border: 1px solid #2a3140;
+        border-radius: 6px;
+        overflow: hidden;
+        background: #080a0f;
+      }
+      .preview-box canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .hand-badge {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 4px 8px;
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 11px;
+        background: rgba(18, 23, 34, 0.95);
+        border-top: 1px solid #2a3140;
+      }
+      .hand-badge.mirrored {
+        background: rgba(90, 48, 12, 0.85);
+        color: #ffd27b;
+      }
+      .hand-badge.upright {
+        color: #7be0ff;
+      }
+      .readout {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 11.5px;
+        color: #9fb3d9;
+        white-space: pre-wrap;
+        line-height: 1.45;
+      }
+      .hint {
+        color: #7f8a9c;
+        font-size: 11.5px;
+        margin-top: 8px;
+        line-height: 1.4;
+      }
+      .swatch {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+      a {
+        color: #8fb4ff;
+      }
+      #drop {
+        position: fixed;
+        inset: 0;
+        display: none;
+        place-items: center;
+        background: rgba(43, 95, 217, 0.25);
+        font-size: 22px;
+        pointer-events: none;
+      }
+      body.dragging #drop {
+        display: grid;
+      }
+    </style>
+    <script src="../../shared/libLoader.js"></script>
+    <script>
+      NMDLibs.boot({ imports: NMDLibs.threeImports('../../../../vendor/three/'), main: './main.js' });
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="drop">drop an .obj / .stl (surface) or video / image (.mp4, .webm, .png, .jpg)</div>
+    <section id="panel" class="panel">
+      <div class="head">
+        <h1>Live Video &amp; Image Imprint</h1>
+        <button id="collapse" title="collapse panel">–</button>
+      </div>
+
+      <fieldset>
+        <legend>Surface</legend>
+        <div class="row">
+          <label for="mesh">mesh</label>
+          <select id="mesh"></select>
+        </div>
+        <div class="row">
+          <label for="subdiv">detail</label>
+          <input id="subdiv" type="range" min="0" max="5" step="1" value="2" />
+          <output id="subdivOut">2</output>
+        </div>
+        <div class="buttons">
+          <button id="loadMesh">Load mesh… (.obj / .stl)</button>
+        </div>
+        <div class="hint">
+          Pick any manifold or drop an .obj / .stl file. On non-orientable surfaces (Möbius band, Klein bottle),
+          sliding a live video patch around an orientation-reversing loop flips its chirality (<code>hand: +1 ↔ −1</code>).
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Video / Image Source (2D)</legend>
+        <div class="row">
+          <label for="source">source</label>
+          <select id="source">
+            <option value="testcard" selected>Chirality &amp; radar test card (60fps)</option>
+            <option value="webcam">Live webcam (camera)</option>
+            <option value="equalizer">Möbius spectrum equalizer</option>
+            <option value="eyes">Cybernetic gaze (asymmetric)</option>
+            <option value="checker">Isometric grid &amp; optical wave</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="mask">frame mask</label>
+          <select id="mask">
+            <option value="rect" selected>Full rectangle</option>
+            <option value="cinema">Cinema film sprocket</option>
+            <option value="circle">Circular porthole (alpha)</option>
+          </select>
+        </div>
+        <div class="buttons">
+          <button id="webcamBtn">📷 Start webcam</button>
+          <button id="loadMedia">Load image / video…</button>
+          <button id="pauseMedia">Pause feed</button>
+        </div>
+        <div class="preview-box">
+          <canvas id="preview2d" width="256" height="192"></canvas>
+          <div id="handBadge" class="hand-badge upright">
+            <span id="handText">hand = +1 (right-handed)</span>
+            <span id="loopText">laps: 0</span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Manifold Imprint</legend>
+        <div class="row">
+          <label for="mode">mapping</label>
+          <select id="mode">
+            <option value="geodesic" selected>Decal — geodesic unfold (all surfaces)</option>
+            <option value="unfold">Decal — strict developable (K = 0)</option>
+            <option value="projection">Decal — tangent-plane projection</option>
+            <option value="filmstrip">Geodesic filmstrip / time-trail</option>
+            <option value="ribbon">Full-band / strip ribbon wrap</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="size">width</label>
+          <input id="size" type="range" min="0.15" max="2.4" step="0.02" value="0.72" />
+          <output id="sizeOut">0.72</output>
+        </div>
+        <div class="row">
+          <label for="aspect">aspect</label>
+          <select id="aspect">
+            <option value="1.3333" selected>4 : 3 (video)</option>
+            <option value="1.7778">16 : 9 (widescreen)</option>
+            <option value="1">1 : 1 (square)</option>
+            <option value="2">2 : 1 (banner)</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="angle">heading</label>
+          <input id="angle" type="range" min="-180" max="180" step="1" value="0" />
+          <output id="angleOut">0°</output>
+        </div>
+        <div class="row">
+          <label for="speed">slide speed</label>
+          <input id="speed" type="range" min="0.05" max="1.6" step="0.05" value="0.55" />
+          <output id="speedOut">0.55</output>
+        </div>
+        <div class="buttons">
+          <button id="nudgeL" title="slide backward along geodesic">◀</button>
+          <button id="nudgeR" title="slide forward along geodesic">▶</button>
+          <button id="nudgeU" title="slide up along perpendicular geodesic">▲</button>
+          <button id="nudgeD" title="slide down along perpendicular geodesic">▼</button>
+          <button id="animate" class="on">slide along geodesic</button>
+          <button id="flipHand" title="invert frame chirality (hand ±1)">flip L↔R</button>
+        </div>
+        <div class="row" id="tilesRow">
+          <label for="tiles">strip tiles</label>
+          <input id="tiles" type="range" min="2" max="16" step="1" value="6" />
+          <output id="tilesOut">6</output>
+        </div>
+        <div class="row" id="delayRow">
+          <label for="delay">time delay</label>
+          <input id="delay" type="range" min="0" max="8" step="1" value="2" />
+          <output id="delayOut">2f</output>
+        </div>
+        <div class="row" id="stripCovRow">
+          <label for="stripCov">strip width</label>
+          <input id="stripCov" type="range" min="0.2" max="1" step="0.05" value="0.85" />
+          <output id="stripCovOut">85%</output>
+        </div>
+        <div class="row">
+          <label for="patchOpacity">opacity</label>
+          <input id="patchOpacity" type="range" min="0.1" max="1" step="0.02" value="1" />
+          <output id="patchOpacityOut">1.00</output>
+        </div>
+        <div class="row check">
+          <label for="litPatch">shade video with spotlights</label>
+          <input id="litPatch" type="checkbox" />
+        </div>
+        <div class="row check">
+          <label for="showBorder">show clipped patch border</label>
+          <input id="showBorder" type="checkbox" checked />
+        </div>
+        <div class="row check">
+          <label for="showFrame">show intrinsic frame gizmo</label>
+          <input id="showFrame" type="checkbox" checked />
+        </div>
+        <div class="hint">
+          <span class="swatch" style="background: #7be0ff"></span>top edge (v=0) / handed ⊥
+          <span class="swatch" style="background: #ffd27b"></span>patch border / heading
+        </div>
+        <div class="hint">
+          <strong>Click the surface</strong> to place the anchor; <strong>Shift + drag</strong> to glide it across
+          creases and seams.
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Readout</legend>
+        <div class="readout" id="readout"></div>
+      </fieldset>
+
+      <div class="hint">
+        Part of <a href="https://github.com/alvarohub/Native-Manifold-Displays">Native Manifold Displays</a>.
+      </div>
+    </section>
+  </body>
+</html>

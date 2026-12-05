@@ -7,7 +7,7 @@ import {
   kleinBottleMesh,
   icosphereMesh,
   meshStats,
-} from '../manifold-core/index.js';
+} from '../src/core/index.js';
 
 export const tests = {
   'cleanMesh removes degenerate and duplicate triangles and compacts vertices'() {

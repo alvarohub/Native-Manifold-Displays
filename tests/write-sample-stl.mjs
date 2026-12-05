@@ -1,6 +1,6 @@
 // Write sample meshes as binary STL for manual testing of the demos' import path.
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { kleinBottleMesh, torusMesh, writeBinarySTL } from '../manifold-core/index.js';
+import { kleinBottleMesh, torusMesh, writeBinarySTL } from '../src/core/index.js';
 
 mkdirSync('/tmp/nmd', { recursive: true });
 // unwelded soup, in millimetres, like a typical download

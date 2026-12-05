@@ -1,8 +1,8 @@
 // Run in a served demo page: (await import('/tests/rendering.browser.js')).runRenderingTests()
 import * as THREE from 'three';
-import { FatSegments } from '../demos/threeJS/shared/fatLines.js';
-import { setSurfaceOpacity, renderSurfaceScene } from '../demos/threeJS/shared/surfaceRenderer.js';
-import { appearanceControl, adoptAppearanceControl } from '../demos/shared/appearance.js';
+import { FatSegments } from '../src/three/fatLines.js';
+import { setSurfaceOpacity, renderSurfaceScene } from '../src/three/surfaceRenderer.js';
+import { appearanceControl, adoptAppearanceControl } from '../examples/advanced/shared/appearance.js';
 
 export async function runRenderingTests() {
   const assert = (ok, message) => { if (!ok) throw new Error(message); };

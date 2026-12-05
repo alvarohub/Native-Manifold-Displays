@@ -1,10 +1,10 @@
 // Run from any demo: await (await import('/tests/surface-view.browser.js')).runSurfaceViewTests()
 import * as THREE from 'three';
-import { Surface, cubeMesh, planeMesh, mobiusBandMesh } from '../manifold-core/index.js';
-import { SurfaceView } from '../demos/threeJS/shared/surfaceView.js';
-import { surfacePanel } from '../demos/shared/surfacePanel.js';
-import { FatSegments } from '../demos/threeJS/shared/fatLines.js';
-import { renderSurfaceScene } from '../demos/threeJS/shared/surfaceRenderer.js';
+import { Surface, cubeMesh, planeMesh, mobiusBandMesh } from '../src/core/index.js';
+import { SurfaceView } from '../src/three/surfaceView.js';
+import { surfacePanel } from '../examples/advanced/shared/surfacePanel.js';
+import { FatSegments } from '../src/three/fatLines.js';
+import { renderSurfaceScene } from '../src/three/surfaceRenderer.js';
 
 export async function runSurfaceViewTests() {
   const assert = (ok, message) => { if (!ok) throw new Error(message); };

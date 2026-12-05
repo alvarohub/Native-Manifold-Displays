@@ -12,8 +12,8 @@ import {
   cylinderMesh,
   planeMesh,
   tetrahedronMesh,
-} from '../manifold-core/index.js';
-import { dot3, sub3, add3, scl3 } from '../manifold-core/src/vec.js';
+} from '../src/core/index.js';
+import { dot3, sub3, add3, scl3 } from '../src/core/vec.js';
 
 const CUBE_OBJ = `
 # unit cube, quads, with uvs and a negative-index face

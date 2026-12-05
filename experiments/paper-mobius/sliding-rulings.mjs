@@ -1,7 +1,7 @@
 // Discrete developable Möbius band: planar quads between two rims, rulings free to slide/tilt.
 // Unknowns: 3D rim points X (P_0..P_{n-1}, Q_0..Q_{n-1}) and development abscissae D (s_0..s_{n-1}, t_0..t_{n-1}).
 // Corner (side, i) lives at (D[var] + k·L, y) in the flat L×w strip; crossing the seam swaps P↔Q (half twist).
-import { Surface } from '../manifold-core/index.js';
+import { Surface } from '../../src/core/index.js';
 
 export function paperBand(L, w, n, { iters = 6000, bend = 0.02, finalIters = 20000, tol = 1e-9 } = {}) {
   const h = L / n;

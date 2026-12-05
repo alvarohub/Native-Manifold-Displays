@@ -1,6 +1,6 @@
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, cubeMesh, icosphereMesh, planeMesh, cylinderMesh, torusMesh, shortestPath } from '../manifold-core/index.js';
-import { sub3, len3, dot3, add3, scl3, norm3 } from '../manifold-core/src/vec.js';
+import { Surface, cubeMesh, icosphereMesh, planeMesh, cylinderMesh, torusMesh, shortestPath } from '../src/core/index.js';
+import { sub3, len3, dot3, add3, scl3, norm3 } from '../src/core/vec.js';
 
 // chart point on a face containing 3D point P (P must lie on the surface)
 function chartPointAt(s, P) {

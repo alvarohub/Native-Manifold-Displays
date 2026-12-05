@@ -8,8 +8,8 @@ import {
   planeMesh,
   parseOBJ,
   weldVertices,
-} from '../manifold-core/index.js';
-import { apply2, matMul2, add2, sub3, len3, det2 } from '../manifold-core/src/vec.js';
+} from '../src/core/index.js';
+import { apply2, matMul2, add2, sub3, len3, det2 } from '../src/core/vec.js';
 
 const TWO_PI = 2 * Math.PI;
 

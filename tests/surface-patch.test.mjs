@@ -1,8 +1,8 @@
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, cubeMesh, planeMesh, torusMesh, elasticMobiusMesh } from '../manifold-core/index.js';
-import { SurfacePlacement, surfacePatch, geodesicFilmstrip, gridRibbonPatch, projectContours } from '../manifold-canvas/index.js';
-import { circleContour, makeFrame } from '../manifold-ink/index.js';
-import { apply2, det2 } from '../manifold-core/src/vec.js';
+import { Surface, cubeMesh, planeMesh, torusMesh, elasticMobiusMesh } from '../src/core/index.js';
+import { SurfacePlacement, surfacePatch, geodesicFilmstrip, gridRibbonPatch, projectContours } from '../src/canvas/index.js';
+import { circleContour, makeFrame } from '../src/ink/index.js';
+import { apply2, det2 } from '../src/core/vec.js';
 
 function placement(surface, y = 0.13, z = 0.91) {
   return SurfacePlacement.fromRay(surface, { origin: [3, y, z], direction: [-1, 0, 0], heading: [0, 0, 1] });

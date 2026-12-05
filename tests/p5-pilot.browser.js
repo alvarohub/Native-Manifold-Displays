@@ -1,8 +1,8 @@
 // Run from demos/p5-pilot/: await (await import('/tests/p5-pilot.browser.js')).runP5PilotTests()
-import p5 from '../demos/p5js/shared/p5Loader.js';
-import { manifoldAddon } from '../p5-manifold/index.js';
-import { Surface, cubeMesh } from '../manifold-core/index.js';
-import { frameFromPoint } from '../manifold-ink/index.js';
+import p5 from '../examples/advanced/p5/shared/p5Loader.js';
+import { manifoldAddon } from '../src/p5/index.js';
+import { Surface, cubeMesh } from '../src/core/index.js';
+import { frameFromPoint } from '../src/ink/index.js';
 
 export async function runP5PilotTests() {
   const assert = (ok, message) => { if (!ok) throw new Error(message); };

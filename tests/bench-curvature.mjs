@@ -1,5 +1,5 @@
 // M3 measurements: convergence of the smooth-quantity estimators on the unit icosphere.
-import { Surface, icosphereMesh, gaussianCurvature, meanCurvature, curvatureTensor } from '../manifold-core/index.js';
+import { Surface, icosphereMesh, gaussianCurvature, meanCurvature, curvatureTensor } from '../src/core/index.js';
 
 const relErr = (arr, exact) => {
   const v = [...arr].filter((x) => !Number.isNaN(x));

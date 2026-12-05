@@ -1,6 +1,6 @@
 import { assert, near } from './assert.mjs';
-import { Surface, cubeMesh, planeMesh, dodecahedronMesh, mobiusBandMesh, surfaceEdges } from '../manifold-core/index.js';
-import { surfaceSettings, edgeOpacity, scalarRange } from '../demos/shared/surfaceStyle.js';
+import { Surface, cubeMesh, planeMesh, dodecahedronMesh, mobiusBandMesh, surfaceEdges } from '../src/core/index.js';
+import { surfaceSettings, edgeOpacity, scalarRange } from '../src/style/surfaceStyle.js';
 
 export const tests = {
   'surface view: coplanar triangulation edges disappear without removing polyhedron creases'() {

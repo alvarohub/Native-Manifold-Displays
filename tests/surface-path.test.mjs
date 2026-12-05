@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, importMesh, planeMesh, cubeMesh, geodesicBetween, edgePath, surfaceConnection } from '../manifold-core/index.js';
-import { ParticleSystem } from '../manifold-physics/index.js';
+import { Surface, importMesh, planeMesh, cubeMesh, geodesicBetween, edgePath, surfaceConnection } from '../src/core/index.js';
+import { ParticleSystem } from '../src/physics/index.js';
 
 function verifyPath(s, a, b, path) {
   assert(path, 'path exists');
@@ -40,7 +40,7 @@ export const tests = {
   },
 
   'surface paths: bunny failed shooting is flagged and fallback reaches actual endpoints on the mesh'() {
-    const mesh = importMesh('bunny.obj', readFileSync(new URL('../demos/assets/bunny.obj', import.meta.url), 'utf8')).mesh;
+    const mesh = importMesh('bunny.obj', readFileSync(new URL('../assets/bunny.obj', import.meta.url), 'utf8')).mesh;
     const s = Surface.fromMesh(mesh);
     for (const [x, y] of [[0, 900], [800, 2200], [1700, 3500], [100, 2000]]) {
       const a = s.centroid(x), b = s.centroid(y);

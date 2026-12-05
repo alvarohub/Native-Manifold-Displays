@@ -1,5 +1,5 @@
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, planeMesh, cubeMesh, icosphereMesh, cylinderMesh } from '../manifold-core/index.js';
+import { Surface, planeMesh, cubeMesh, icosphereMesh, cylinderMesh } from '../src/core/index.js';
 import {
   parseSVGPath,
   contoursFromCommands,
@@ -13,8 +13,8 @@ import {
   frameFromPoint,
   imprint,
   liftContour,
-} from '../manifold-ink/index.js';
-import { sub3, len3, dot3, norm3 } from '../manifold-core/src/vec.js';
+} from '../src/ink/index.js';
+import { sub3, len3, dot3, norm3 } from '../src/core/vec.js';
 
 const dist3 = (s, a, b) => len3(sub3(s.to3D(a), s.to3D(b)));
 const chain3 = (s, pts, closed = false) => {

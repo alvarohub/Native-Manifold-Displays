@@ -13,8 +13,8 @@ import {
   curvatureTensor,
   VertexField,
   FaceField,
-} from '../manifold-core/index.js';
-import { dot3, norm3, len3, sub3 } from '../manifold-core/src/vec.js';
+} from '../src/core/index.js';
+import { dot3, norm3, len3, sub3 } from '../src/core/vec.js';
 
 const stats = (arr) => {
   const v = [...arr].filter((x) => !Number.isNaN(x));

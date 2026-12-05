@@ -1,6 +1,6 @@
 // From a p5 example: await (await import('/tests/p5-patches.browser.js')).runP5PatchTests()
-import p5 from '../demos/p5js/shared/p5Loader.js';
-import { manifoldAddon } from '../p5-manifold/index.js';
+import p5 from '../examples/advanced/p5/shared/p5Loader.js';
+import { manifoldAddon } from '../src/p5/index.js';
 
 export async function runP5PatchTests() {
   const assert = (value, message) => { if (!value) throw new Error(message); };

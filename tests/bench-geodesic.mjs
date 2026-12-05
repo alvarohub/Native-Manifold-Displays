@@ -1,5 +1,5 @@
 // Ad-hoc measurements for M2: polyhedral vs great-circle distance on icospheres, geodesic-disk timing.
-import { Surface, icosphereMesh, norm3, dot3 } from '../manifold-core/index.js';
+import { Surface, icosphereMesh, norm3, dot3 } from '../src/core/index.js';
 
 for (const n of [2, 3, 4, 5]) {
   const s = Surface.fromMesh(icosphereMesh(n));

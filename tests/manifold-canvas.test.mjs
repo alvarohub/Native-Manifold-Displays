@@ -1,8 +1,8 @@
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, cubeMesh, planeMesh, mobiusBandMesh } from '../manifold-core/index.js';
-import { frameFromPoint, rectContour, circleContour, imprintTurtle, traceTurtle } from '../manifold-ink/index.js';
-import { ManifoldCanvas, imprintContours, unprojectRay } from '../manifold-canvas/index.js';
-import { manifoldAddon } from '../p5-manifold/index.js';
+import { Surface, cubeMesh, planeMesh, mobiusBandMesh } from '../src/core/index.js';
+import { frameFromPoint, rectContour, circleContour, imprintTurtle, traceTurtle } from '../src/ink/index.js';
+import { ManifoldCanvas, imprintContours, unprojectRay } from '../src/canvas/index.js';
+import { manifoldAddon } from '../src/p5/index.js';
 
 const setup = () => {
   const surface = Surface.fromMesh(cubeMesh(2, 1));

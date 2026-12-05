@@ -8,7 +8,7 @@
 //     Odd twists: the frame comes back MIRRORED (det M = −1) — that is non-orientability seen from inside.
 // Known open issue: orientTriangles (local winding BFS) currently reports the welded twisted mesh as
 // orientable even for odd twists — investigate whether that test or this mesh is wrong before promoting.
-import { Surface, meshStats, gaussianCurvature, orientTriangles } from '../../manifold-core/index.js';
+import { Surface, meshStats, gaussianCurvature, orientTriangles } from '../../src/core/index.js';
 import { twistedTubeMesh } from './tube.mjs';
 
 let failures = 0;

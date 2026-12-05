@@ -4,7 +4,7 @@
 // pending verification of orientability).
 // Grid over (u, arclength s around the section), corners exactly on ±a/±b, welded by position: coincident
 // corner vertices merge, which implements the twist relabelling (corner k ↦ k + halfTwists mod 4).
-import { weldVertices } from '../../manifold-core/index.js';
+import { weldVertices } from '../../src/core/index.js';
 
 export function twistedTubeMesh(R = 1.3, a = 0.3, b = 0.3, nu = 32, na = 8, nb = 8, halfTwists = 1) {
   const cols = 2 * na + 2 * nb; // grid steps around the section

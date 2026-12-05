@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { assert } from './assert.mjs';
-import { mobiusBandMesh, torusMesh, cylinderMesh, kleinBottleMesh, cellAdjacency } from '../manifold-core/index.js';
-import { parseRule, lifeStep, PATTERNS } from '../demos/shared/life.js';
+import { mobiusBandMesh, torusMesh, cylinderMesh, kleinBottleMesh, cellAdjacency } from '../src/core/index.js';
+import { parseRule, lifeStep, PATTERNS } from '../examples/advanced/shared/life.js';
 
 const quads = (m) => m.triangles.map((_, t) => t >> 1);
 const counts = (adj) => [...new Set(adj.map((a) => a.length))].sort().join(',');
 
 export const tests = {
   'Life sliders: both allow 128 cells, preserving minimums, steps and defaults'() {
-    const html = readFileSync(new URL('../demos/threeJS/life/index.html', import.meta.url), 'utf8');
+    const html = readFileSync(new URL('../examples/advanced/three/life/index.html', import.meta.url), 'utf8');
     for (const [id, min, step, value] of [
       ['nu', 12, 2, 80],
       ['nv', 4, 1, 14],

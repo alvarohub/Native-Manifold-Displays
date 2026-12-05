@@ -6,9 +6,9 @@ import {
   meshStats,
   gaussianCurvature,
   orientTriangles,
-} from '../manifold-core/index.js';
-import { LSYSTEMS, lsystemContours, expandLSystem, polylineLength, makeFrame, imprint } from '../manifold-ink/index.js';
-import { sub3, len3 } from '../manifold-core/src/vec.js';
+} from '../src/core/index.js';
+import { LSYSTEMS, lsystemContours, expandLSystem, polylineLength, makeFrame, imprint } from '../src/ink/index.js';
+import { sub3, len3 } from '../src/core/vec.js';
 
 const rect = (a, b) => [
   {
