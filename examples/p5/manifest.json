@@ -158,9 +158,22 @@
       "slug": "svg-on-klein",
       "group": "imprint",
       "title": "SVG on a Klein bottle",
-      "blurb": "A Bézier heart and the outlines of two letters glide over different folds of a Klein bottle. Both start as ordinary SVG paths.",
-      "concept": "Vector outlines imprinted as surface curves, not pixels.",
-      "keys": []
+      "blurb": "The outline of the word SVG travels once round a Klein bottle, through its neck and back in at the bottom, and comes home mirrored. After two laps it reads normally again.",
+      "concept": "A Klein bottle has one side: no walk round it can keep left and right. The word is vector ink, re-imprinted as surface curves every frame.",
+      "keys": [
+        [
+          "Space",
+          "pause"
+        ],
+        [
+          "R",
+          "restart"
+        ],
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
     },
     {
       "slug": "text-on-torus",
