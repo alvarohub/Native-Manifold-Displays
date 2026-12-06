@@ -124,10 +124,35 @@
     {
       "slug": "imprint-modes",
       "group": "imprint",
-      "title": "Four ways to imprint a curve",
-      "blurb": "The same fractal curve put on a surface by dead reckoning, exponential map, Fermi coordinates and projection.",
-      "concept": "Imprint mappings: how a flat drawing is carried onto a curved surface.",
-      "keys": []
+      "title": "Four ways to imprint a drawing",
+      "blurb": "A Koch snowflake or a word carried onto a torus or Klein bottle by exponential map, Fermi coordinates, turtle walk or projection. Make it bigger than the tube and watch it wrap, cross itself and tear.",
+      "concept": "Imprint mappings: there is no single right way to put a flat drawing on a curved surface, and every way breaks down differently once the drawing outgrows the surface.",
+      "keys": [
+        [
+          "M",
+          "imprint mode"
+        ],
+        [
+          "↑ ↓",
+          "size"
+        ],
+        [
+          "F",
+          "snowflake / word"
+        ],
+        [
+          "click",
+          "move the anchor"
+        ],
+        [
+          "space",
+          "torus / Klein bottle"
+        ],
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
     },
     {
       "slug": "svg-on-klein",
