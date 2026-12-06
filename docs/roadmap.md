@@ -17,6 +17,7 @@ Honest list of what exists and what is next. Nothing here is promised; it is whe
 4. **Three.js gallery** to match the p5 one: the studios in `examples/advanced/three/` already cover imprint, particles and Life; the goal is minimal, parameter-free pages like the p5 ones.
 5. **More sources for imprint**: Hershey/stroke fonts, live drawing, audio waveforms.
 6. **Surface-aware drawing tools** (brush with pressure, symmetric painting on the Möbius and Klein surfaces).
+7. **Games in manifold worlds.** The Geodesic pilot is already half a game. Next: Asteroids or Tetris on a torus or a Klein bottle (pieces that come back mirrored), with a switch between the outside view and the ship's own view (the pilot's ride-along camera).
 
 ## Later / ideas
 

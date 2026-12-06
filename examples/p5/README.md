@@ -14,7 +14,7 @@ Start from [hello/](./hello/): copy its `index.html`, change the `<title>` and t
 ## Rules
 
 1. **Global mode** (`setup`/`draw`) unless the example is *about* instance mode.
-2. **No GUI** (no sliders, selects, dat.gui, DOM panels). The sketch just runs. Interaction is limited to what p5 gives for free: drag to orbit (`display.orbit()`), wheel to zoom, and at most a mouse press or a key, announced in the caption.
+2. **No GUI** (no sliders, selects, dat.gui, DOM panels). The sketch just runs. Interaction is limited to what p5 gives for free: drag to orbit (`display.orbit()`), wheel to zoom, a click, and a *few* keys, announced in the caption and listed in the manifest `keys`. Shared conventions: **space** = next world (surface), **T** = x-ray (cycle opaque → half → quarter see-through), **R** = restart/reseed. Tell a click from an orbit drag by the distance between press and release (< 5 px).
 3. Canvas = whole window: `createCanvas(windowWidth, windowHeight, WEBGL)`, and
    ```js
    function windowResized() { resizeCanvas(windowWidth, windowHeight); display.fitView(); }
@@ -34,6 +34,12 @@ Start from [hello/](./hello/): copy its `index.html`, change the `<title>` and t
 10. Assets: only from this repository (`../../../assets/…`); fonts via `loadFont('../../../assets/fonts/…')` (p5 2.x: `await loadFont(...)` in an `async function setup()`). No webcam by default (opt-in with a key), no network except the vendored scripts.
 11. Comment the *idea*, not the syntax: one header comment (what you see, which manifold feature it shows) and a few lines where something non-obvious happens.
 12. Code style: 2 spaces, single quotes, semicolons, `const`/`let`. Names in English.
+13. **X-ray needs the overlay.** `faces: { xray: true, opacity }` makes the surface see-through, but ink drawn *after* `display.draw()` is still hidden behind the nearest sheet. Draw ink inside `display.draw({ overlay: () => { … } })` instead; the overlay runs twice per frame (once per pass), so compute and move things *before* the call and only draw inside it:
+    ```js
+    display.setOptions({ faces: { xray: xray > 0, opacity: [1, 0.5, 0.25][xray], color: xray ? '#8fa9d0' : '#34465c' } });
+    display.draw({ overlay: () => display.drawSegments(segments) });
+    ```
+14. Vary the world: not everything on a torus. `kleinBottleSurface()` (the glass bottle), the STL Klein bottle (`await loadSurface('../../../assets/models/Klein_Bottle.stl')`, cache it), Möbius bands, cube, ball.
 
 ## Cheat sheet (p5 2.x + `dist/p5.manifold.min.js`)
 
@@ -41,14 +47,16 @@ Surfaces (all return a `Surface`; pass to `createManifoldCanvas`):
 `cubeSurface(size=2, div=1)`, `torusSurface(R=1.4, r=0.5, nu=64, nv=32)`, `icosphereSurface(subdiv=5, radius=1.2)`,
 `tetrahedronSurface()`, `dodecahedronSurface()`, `stellatedDodecahedronSurface()`, `twistedTriTorusSurface()`,
 `mobiusSurface()` (smooth analytic band), `elasticMobiusSurface()`, `paperMobiusSurface()` (developable paper band),
-`kleinBottleSurface()` (figure-8 immersion; self-intersects in 3D, intrinsically a perfect Klein bottle),
-`importSurface(filename, text|arrayBuffer)` → `{ surface }` (OBJ/STL).
+`kleinBottleSurface(nu=144, nv=36)` (the classic glass bottle: one closed, one-sided sheet whose neck passes through the wall; quads in (u, v) order, `nv` even),
+`figure8KleinSurface()` (figure-8 immersion), `importSurface(filename, text|arrayBuffer)` → `{ surface }` (OBJ/STL),
+`await loadSurface(url)` → `{ surface }` (fetch + import, e.g. `'../../../assets/models/Klein_Bottle.stl'`).
 
 Display (`display = createManifoldCanvas(surface)`):
 
 | call | what it does |
 | --- | --- |
-| `display.draw({ faces, edges, vertices })` | draws the support surface (`edges:false` hides the edge lines) |
+| `display.draw({ faces, edges, vertices, overlay })` | draws the support surface (`edges:false` hides the edge lines); `overlay: () => {…}` draws ink so that x-ray shows it through the surface |
+| `display.setOptions({ faces: { color, opacity, xray, source } })` | restyle at run time (x-ray, custom colours, curvature paint) |
 | `display.fitView(margin=1.1)` / `display.orbit()` | frame the surface / drag-orbit + wheel zoom (call `orbit()` every frame) |
 | `display.createPlacement({ x, y, scale })` | anchor on the surface under screen pixel (x, y), heading = screen-right; also `{ origin, direction, heading }` for an explicit 3D ray |
 | `placement.advance(d)`, `.rotate(angle)`, `.translate(dx, dy)`, `.hand` | geodesic walk / turn / slide in the local frame; `hand` changes sign at a Möbius/Klein orientation reversal |
@@ -62,7 +70,8 @@ Display (`display = createManifoldCanvas(surface)`):
 Library namespace (global `Manifold`): everything in `src/core`, `src/ink`, `src/physics`, `src/canvas`, e.g.
 `Manifold.ParticleSystem`, `Manifold.lifeStep`, `Manifold.parseLifeRule`, `Manifold.cellAdjacency(mesh, cellOfTriangle, { by })` (one cell ID per triangle in the array),
 `Manifold.lsystemContours`, `Manifold.LSYSTEMS`, `Manifold.expandLSystem`, `Manifold.trace`,
-`Manifold.Sequence`, `Manifold.vertexFan`, `Manifold.gaussianCurvature`, … (see `src/*/index.js` for the full export list).
+`Manifold.Sequence`, `Manifold.vertexFan`, `Manifold.gaussianCurvature`, `Manifold.geodesicSearch(surface, a, b)` (a straight path between two points; not certified shortest),
+`Manifold.imprintContours`, `Manifold.resampleContour`, `Manifold.uniformField`, `Manifold.pairForce`, … (see `src/*/index.js` for the full export list).
 `display.surface.mesh` is the `{ positions, triangles }` the surface was built from.
 
 Why `'geodesic'` and not a projection: the point of this library is that a picture on the surface is *unfolded* (geodesic distances are preserved), not projected along a direction. Use `'projection'` only when you want that look on purpose.

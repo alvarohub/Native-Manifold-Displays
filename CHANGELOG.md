@@ -15,4 +15,7 @@ First public release.
 - p5 addon: `await loadSurface(url)` fetches and imports an OBJ/STL; `faces: { xray: true }` blends every sheet of a translucent surface so hidden sheets and the ink on them show through.
 - Core: `geodesicSearch(surface, a, b)` finds a straight geodesic between two points by multi-direction shooting plus Newton refinement (where `geodesicBetween`'s single guess often misses on a torus or Klein bottle).
 - p5 addon accepts any p5 2.x (tested with 2.3.4) instead of exactly 2.3.4.
+- Gallery regrouped by concept (basics, geometry, imprint, media, manifold universes, play). Each sketch explains one idea, runs on a fitting world (glass Klein bottle, Klein STL, Möbius band, cube, ball, torus) and has a few shared keys: space = next world, T = x-ray, R = restart.
+- New or reworked sketches: *Curvature and paths* (Gaussian curvature / angle defect, click two points for a geodesic), *Four ways to imprint a drawing* (exp / fermi / turtle / projection, size, tears when the drawing wraps), *Spreading out* (points repelling over the surface), *Sand in a curved world* (gravity projected onto the surface), *Life in closed worlds* (torus, Klein bottle, Möbius band; click drops a glider), *SVG on a Klein bottle* (a word goes round and comes home mirrored), *Paint on a surface* (including the STL), Geodesic pilot with a ride-along camera (V), sequencer with click-to-arm.
+- Removed the blob-chain clock and the surface zoo; *Curvature and paths* replaces the zoo.
 - MIT license.
