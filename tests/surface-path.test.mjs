@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, importMesh, planeMesh, cubeMesh, torusMesh, geodesicBetween, geodesicSearch, edgePath, surfaceConnection } from '../src/core/index.js';
+import { Surface, importMesh, planeMesh, cubeMesh, torusMesh, icosphereMesh, geodesicBetween, geodesicSearch, edgePath, surfaceConnection, tautPath } from '../src/core/index.js';
 import { ParticleSystem } from '../src/physics/index.js';
 
 function verifyPath(s, a, b, path) {
@@ -87,6 +87,51 @@ export const tests = {
     assert(same.converged && Math.abs(same.length - 0.01) < 1e-12, 'within one face the straight segment is the answer');
   },
 
+  'surface paths: tautPath pulls the face corridor straight, exact on the cube and bend-free on a ball'() {
+    const cube = Surface.fromMesh(cubeMesh(2, 4));
+    const on = (p) => {
+      for (const f of cube.faces) {
+        const [x, y] = cube.toChart(f.id, p);
+        if (Math.abs(cube.normal(f.id).reduce((s, c, k) => s + c * p[k], 0) - 1) < 1e-9 && cube.contains(f.id, x, y, 1e-9)) return { faceId: f.id, x, y };
+      }
+    };
+    const top = on([0.01, 0.02, 1]);
+    // unfolded across the shared edge, and across the +y side (the shortest of the four ways round)
+    for (const [p, want] of [[[1, 0.02, 0.01], 1.98], [[0.01, 0.02, -1], 3.96]]) {
+      const path = tautPath(cube, top, on(p));
+      near(path.length, want, 1e-9, 'unfolded straight-line distance');
+      assert(path.bends.length === 0, 'no vertex in the way');
+      verifyPath(cube, top, on(p), path);
+    }
+    const ball = Surface.fromMesh(icosphereMesh(3, 1.2));
+    const sys = new ParticleSystem(ball, { seed: 2 });
+    sys.addRandom(16);
+    for (let i = 0; i < 16; i += 2) {
+      const [a, b] = [sys.particles[i], sys.particles[i + 1]];
+      const path = tautPath(ball, a, b);
+      verifyPath(ball, a, b, path);
+      assert(path.bends.length === 0, 'shortest paths never wrap a convex vertex');
+      assert(path.length <= geodesicSearch(ball, a, b).length + 1e-3, 'as short as the best straight geodesic');
+    }
+  },
+
+  'surface paths: tautPath reaches points hidden from every straight geodesic by wrapping saddle vertices'() {
+    const s = Surface.fromMesh(torusMesh(1.4, 0.55, 40, 18));
+    const sys = new ParticleSystem(s, { seed: 3 });
+    sys.addRandom(40);
+    let hidden = 0;
+    for (let i = 0; i < 40; i += 2) {
+      const [a, b] = [sys.particles[i], sys.particles[i + 1]];
+      const path = tautPath(s, a, b);
+      verifyPath(s, a, b, path);
+      for (const bend of path.bends) assert(bend.angleSum > 2 * Math.PI, 'only saddle vertices bend it');
+      assert(path.length <= edgePath(s, a, b).length + 1e-9, 'never longer than the mesh-edge route');
+      const g = geodesicSearch(s, a, b);
+      if (!g?.converged) hidden++;
+    }
+    assert(hidden > 0, 'the sample includes pairs no straight geodesic reaches');
+  },
+
   'surface paths: disconnected surfaces return unreachable instead of growing disks indefinitely'() {
     const mesh = {
       positions: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [3, 0, 0], [4, 0, 0], [3, 1, 0]],
@@ -98,5 +143,6 @@ export const tests = {
     assert(edgePath(s, a, b) === null, 'no edge route');
     assert(surfaceConnection(s, a, b) === null, 'no fabricated success');
     assert(geodesicSearch(s, a, b) === null, 'no geodesic across a gap');
+    assert(tautPath(s, a, b) === null, 'no corridor across a gap');
   },
 };

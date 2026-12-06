@@ -1,6 +1,8 @@
 // Endpoint-safe connection paths. Edge routes are upper bounds, not smooth geodesics.
 import { geodesicBetween, logMap, trace } from './geodesic.js';
-import { EPS, add3, apply2, dot3, len2, len3, scl2, scl3, sub3, transpose2 } from './vec.js';
+import {
+  EPS, I2, add2, add3, apply2, applyRigid, composeRigid, cross2, dot2, dot3, invertRigid, len2, len3, scl2, scl3, sub2, sub3, transpose2,
+} from './vec.js';
 
 const graphs = new WeakMap();
 
@@ -213,4 +215,247 @@ export function surfaceConnection(surface, a, b, opts = {}) {
   if (shot?.converged) return { ...shot, method: 'shooting' };
   const path = edgePath(surface, a, b);
   return path ? { ...path, converged: false, shootingMiss: shot?.miss ?? Infinity } : null;
+}
+
+// Shortest path pulled taut: a chain of faces from a to b (A* over points on the edges, see faceChain) is
+// unfolded into the plane and the shortest line through it found by the funnel algorithm, like a string
+// pulled tight. Where the string wraps a vertex and the angle on the other side of that vertex is under π,
+// going round the other side is shorter: the chain is rerouted there and pulled again. The result is straight
+// everywhere except where it wraps a saddle vertex (more than 2π of angle round it), which is how shortest
+// paths on a mesh behave. Locally shortest, not certified globally shortest: another chain (say, the other
+// way round a torus) may be shorter. Returns { polyline, length, bends: [{ vertex, angleSum, turn }], faces,
+// method } or null when b cannot be reached.
+export function tautPath(surface, a, b, { maxReroutes = 400 } = {}) {
+  if (a.faceId === b.faceId) {
+    return { polyline: [a, b], length: Math.hypot(b.x - a.x, b.y - a.y), bends: [], faces: [a.faceId], method: 'taut' };
+  }
+  if (!surface.vertices) throw new Error('tautPath requires a triangle-mesh surface');
+  const chain = faceChain(surface, a, b);
+  if (!chain) return null;
+  let best = pullTaut(surface, a, b, chain);
+  const settled = new Set();
+  for (let n = 0; n < maxReroutes; n++) {
+    // the bend whose far side has the least angle gains the most from going round it
+    let pick = null;
+    for (const bend of best.bends) {
+      const info = surface.vertices[bend.vertex];
+      const far = info.angleSum - (Math.PI + Math.abs(bend.turn));
+      if (!info.boundary && !settled.has(bend.vertex) && far < Math.PI - 1e-9 && (!pick || far < pick.far)) pick = { ...bend, far };
+    }
+    if (!pick) break;
+    const rerouted = goRound(surface, best.chain, pick);
+    const next = rerouted && pullTaut(surface, a, b, rerouted);
+    if (next && next.length < best.length - 1e-12) best = next;
+    else settled.add(pick.vertex);
+  }
+  return {
+    polyline: best.polyline,
+    length: best.length,
+    bends: best.bends.map(({ vertex, turn }) => ({ vertex, angleSum: surface.vertices[vertex].angleSum, turn })),
+    faces: best.chain.faces,
+    method: 'taut',
+  };
+}
+
+// A* over "Steiner points" (`steps` evenly spaced points on every edge), moving in straight lines across one
+// face at a time. Hopping between face centres instead misjudges directions on long thin triangles and can pick
+// the wrong way round a hole; Steiner points stay within a few percent of the true distance in every direction.
+// A state is "at point i of edge e of face f, about to cross into the next face", so the route read back is
+// directly a chain of faces: { faces, exits } where exits[k] is the edge of faces[k] that leads into faces[k + 1].
+const faceIndex = new WeakMap();
+function faceChain(surface, a, b, steps = 4) {
+  let index = faceIndex.get(surface);
+  if (!index) faceIndex.set(surface, (index = new Map(surface.faces.map((f, i) => [f.id, i]))));
+  const m = steps;
+  const at = new Map();
+  const point = (f, e, i) => {
+    const key = (index.get(f.id) * 3 + e) * m + i;
+    let p = at.get(key);
+    if (!p) {
+      const t = (i + 1) / (m + 1);
+      const [p0, p1] = [f.verts2[e], f.verts2[(e + 1) % 3]];
+      at.set(key, (p = surface.to3D(f, p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1]))));
+    }
+    return p;
+  };
+  const pb = surface.to3D(b);
+  const goal = (p) => len3(sub3(pb, p));
+  const g = new Map();
+  const prev = new Map();
+  const heap = [];
+  // leave face f from point `from` (cost so far d) through each of its edges except the one it came in by
+  const expand = (f, from, d, entry, parent) => {
+    for (let e = 0; e < 3; e++) {
+      if (e === entry || !f.edges[e]) continue;
+      for (let i = 0; i < m; i++) {
+        const p = point(f, e, i);
+        const key = (index.get(f.id) * 3 + e) * m + i;
+        const nd = d + len3(sub3(p, from));
+        if (nd >= (g.get(key) ?? Infinity)) continue;
+        g.set(key, nd);
+        prev.set(key, parent);
+        push(heap, { key, f, e, p, g: nd, d: nd + goal(p) });
+      }
+    }
+  };
+  const fa = surface.faceById(a.faceId);
+  expand(fa, surface.to3D(a), 0, -1, -1);
+  let best = Infinity;
+  let last = null;
+  while (heap.length) {
+    const s = pop(heap);
+    if (s.d >= best) break;
+    if (s.g !== g.get(s.key)) continue;
+    const link = s.f.edges[s.e];
+    const next = surface.faceById(link.toFaceId);
+    if (next.id === b.faceId) {
+      const total = s.g + goal(s.p);
+      if (total < best) [best, last] = [total, s];
+      continue;
+    }
+    expand(next, s.p, s.g, link.toEdge, s.key);
+  }
+  if (!last) return null;
+  const faces = [];
+  const exits = [];
+  const ids = surface.faces;
+  for (let key = last.key; key !== -1; key = prev.get(key)) {
+    const e = Math.floor(key / m) % 3;
+    faces.push(ids[Math.floor(key / (3 * m))].id);
+    exits.push(e);
+  }
+  faces.reverse();
+  exits.reverse();
+  faces.push(b.faceId);
+  return { faces, exits };
+}
+
+// Unfold the chain into a's chart plane and run the funnel algorithm through its edges ("portals").
+function pullTaut(surface, a, b, chain) {
+  const { faces, exits } = chain;
+  const maps = [{ M: I2(), t: [0, 0] }];
+  for (let k = 0; k < exits.length; k++) maps.push(composeRigid(maps[k], invertRigid(surface.faceById(faces[k]).edges[exits[k]])));
+  const mid = (k) => {
+    const v = surface.faceById(faces[k]).verts2;
+    return applyRigid(maps[k], [(v[0][0] + v[1][0] + v[2][0]) / 3, (v[0][1] + v[1][1] + v[2][1]) / 3]);
+  };
+  const end = applyRigid(maps[faces.length - 1], [b.x, b.y]);
+  const portals = [{ L: [a.x, a.y], R: [a.x, a.y] }];
+  for (let k = 0; k < exits.length; k++) {
+    const face = surface.faceById(faces[k]);
+    const e = exits[k];
+    const p = { x: applyRigid(maps[k], face.verts2[e]), v: face.vidx[e] };
+    const q = { x: applyRigid(maps[k], face.verts2[(e + 1) % 3]), v: face.vidx[(e + 1) % 3] };
+    // left = the side on your left walking from this face into the next (works for mirrored gluings too)
+    const left = cross2(sub2(mid(k + 1), mid(k)), sub2(p.x, scl2(add2(p.x, q.x), 0.5))) > 0;
+    const [L, R] = left ? [p, q] : [q, p];
+    portals.push({ L: L.x, R: R.x, vL: L.v, vR: R.v });
+  }
+  portals.push({ L: end, R: end });
+
+  const same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-12;
+  const path = [{ x: portals[0].L, k: 0, v: null }];
+  let apex = portals[0].L;
+  let left = apex;
+  let right = apex;
+  let li = 0;
+  let ri = 0;
+  for (let i = 1; i < portals.length; i++) {
+    const { L, R } = portals[i];
+    if (cross2(sub2(right, apex), sub2(R, apex)) >= 0) {
+      if (same(apex, right) || cross2(sub2(left, apex), sub2(R, apex)) < 0) {
+        right = R;
+        ri = i;
+      } else {
+        // an edge that starts at the apex (a fan round it) just restarts the funnel there
+        if (!same(left, apex)) path.push({ x: left, k: li, v: portals[li].vL });
+        apex = right = left;
+        ri = li;
+        i = li;
+        continue;
+      }
+    }
+    if (cross2(sub2(left, apex), sub2(L, apex)) <= 0) {
+      if (same(apex, left) || cross2(sub2(right, apex), sub2(L, apex)) > 0) {
+        left = L;
+        li = i;
+      } else {
+        if (!same(right, apex)) path.push({ x: right, k: ri, v: portals[ri].vR });
+        apex = left = right;
+        li = ri;
+        i = ri;
+        continue;
+      }
+    }
+  }
+  if (path[path.length - 1].k === portals.length - 1) path.pop();
+  path.push({ x: end, k: portals.length - 1, v: null });
+
+  let length = 0;
+  const bends = [];
+  for (let j = 1; j < path.length; j++) {
+    length += len2(sub2(path[j].x, path[j - 1].x));
+    if (j < path.length - 1) {
+      const din = sub2(path[j].x, path[j - 1].x);
+      const dout = sub2(path[j + 1].x, path[j].x);
+      bends.push({ vertex: path[j].v, k: path[j].k, turn: Math.atan2(cross2(din, dout), dot2(din, dout)) });
+    }
+  }
+  // Where the string crosses each portal.
+  const polyline = [a];
+  let j = 0;
+  for (let s = 1; s < portals.length - 1; s++) {
+    while (j < path.length - 2 && path[j + 1].k < s) j++;
+    const P = path[j].x;
+    const Q = path[j + 1].x;
+    const { L, R } = portals[s];
+    let X;
+    if (path[j + 1].k === s) X = Q;
+    else {
+      const d = sub2(Q, P);
+      const w = sub2(R, L);
+      const den = cross2(d, w);
+      const t = Math.abs(den) < 1e-15 ? 0 : Math.max(0, Math.min(1, cross2(sub2(L, P), d) / den));
+      X = add2(L, scl2(w, t));
+    }
+    // the crossing once in each of the two faces, as trace() records it: every segment lies in one face
+    for (const k of [s - 1, s]) {
+      const [x, y] = applyRigid(invertRigid(maps[k]), X);
+      polyline.push({ faceId: faces[k], x, y });
+    }
+  }
+  polyline.push(b);
+  return { polyline, length, bends, chain };
+}
+
+// The chain with its run of faces round `bend.vertex` replaced by the faces round the other side.
+function goRound(surface, chain, bend) {
+  const { faces, exits } = chain;
+  const v = bend.vertex;
+  const has = (k) => k >= 0 && k < faces.length && surface.faceById(faces[k]).vidx.includes(v);
+  // portal k sits between faces k-1 and k, both of which touch v
+  let i = bend.k - 1;
+  let j = bend.k;
+  while (has(i - 1)) i--;
+  while (has(j + 1)) j++;
+  const start = surface.faceById(faces[i]);
+  const corner = start.vidx.indexOf(v);
+  let edge = exits[i] === corner ? (corner + 2) % 3 : corner;
+  const walk = [];
+  const steps = [edge];
+  for (let n = 0; n < 64; n++) {
+    const g = surface.faceById(walk.length ? walk[walk.length - 1] : faces[i]).edges[edge];
+    if (!g) return null;
+    walk.push(g.toFaceId);
+    if (g.toFaceId === faces[j]) break;
+    const next = surface.faceById(g.toFaceId);
+    const c = next.vidx.indexOf(v);
+    edge = g.toEdge === c ? (c + 2) % 3 : c;
+    steps.push(edge);
+    if (n === 63) return null;
+  }
+  return {
+    faces: [...faces.slice(0, i + 1), ...walk, ...faces.slice(j + 1)],
+    exits: [...exits.slice(0, i), ...steps, ...exits.slice(j)],
+  };
 }

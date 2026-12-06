@@ -406,17 +406,22 @@ export function develop(surface, faceId, R, { straight = false } = {}) {
 }
 
 // Direction (unit, in a's chart) and distance from a to b, via the geodesic disk around a's face.
+// straight (default) only trusts faces reached by straight rays from a, so a saddle cannot fold a phantom
+// shortcut into the answer; if no straight ray reaches b it falls back to the plain unfolding.
 // R defaults to growing powers of two of the face size until b is reached (bounded by maxR).
-export function logMap(surface, a, b, { R = null, maxR = Infinity } = {}) {
+export function logMap(surface, a, b, { R = null, maxR = Infinity, straight = true } = {}) {
   const faceA = surface.faceById(a.faceId);
   // Any reachable face has a dual-graph route shorter than this bound.
   const reach = (surface.maxUnfoldRadius ??= surface.faces.reduce((sum, f) => sum + f.size, 0));
   let radius = R ?? faceA.size * 2;
-  let disk = develop(surface, a.faceId, radius);
+  let disk = develop(surface, a.faceId, radius, { straight });
   while (!disk.has(b.faceId)) {
-    if (R !== null || radius * 2 > maxR || radius > reach) return null;
+    if (R !== null || radius * 2 > maxR || radius > reach) {
+      // b hides in a saddle vertex's shadow from every straight ray; the unfolded neighbourhood still reaches it
+      return straight ? logMap(surface, a, b, { R, maxR, straight: false }) : null;
+    }
     radius *= 2;
-    disk = develop(surface, a.faceId, radius);
+    disk = develop(surface, a.faceId, radius, { straight });
   }
   const pa = disk.toPlane(a);
   const pb = disk.toPlane(b);

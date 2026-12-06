@@ -37,7 +37,7 @@ export const P5_VERSION = '2.3.4';
 // handedness. Doing it once at this boundary keeps decals and contours upright and un-mirrored.
 const p5Frame = (frame) => ({ ...frame, hand: -(frame.hand ?? 1) });
 
-// Unit octahedron (8 triangles, 24 corners) for fast single-draw-call batched vertex/particle markers.
+// Unit octahedron (8 triangles, 24 corners) for the batched per-vertex glyphs (style.vertices).
 const OCTA_VERTS = [
   [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
 ];
@@ -51,6 +51,25 @@ const OCTA_NORMALS = OCTA_TRIS.map(([a, b, c]) => {
   const nz = (OCTA_VERTS[a][2] + OCTA_VERTS[b][2] + OCTA_VERTS[c][2]) / Math.sqrt(3);
   return { x: nx, y: ny, z: nz };
 });
+
+// Unit ball for drawMarkers: an icosahedron split once (80 triangles, 240 corners) with smooth normals, so
+// markers shade as round balls rather than faceted gems. Flat list of corner positions (also the normals).
+const BALL = (() => {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+  const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  const unit = (p) => p.map((c) => c / Math.hypot(...p));
+  const mid = (a, b) => unit(a.map((c, i) => c + b[i]));
+  const corners = [];
+  for (const [a, b, c] of f) {
+    const [A, B, C] = [v[a], v[b], v[c]].map(unit);
+    const [ab, bc, ca] = [mid(A, B), mid(B, C), mid(C, A)];
+    corners.push(A, ab, ca, ab, B, bc, ca, bc, C, ab, bc, ca);
+  }
+  return Float32Array.from(corners.flat());
+})();
+const BALL_CORNERS = BALL.length / 3;
 
 function hslToRgb(h, s, l) {
   const a = s * Math.min(l, 1 - l);
@@ -655,30 +674,20 @@ export function manifoldAddon(p5, fn, lifecycles) {
       }
     }
 
-    // Fast single-draw-call batched 3D markers (particles, chain beads, read-heads).
+    // Fast single-draw-call batched 3D markers (particles, chain beads, read-heads): small smooth balls.
     drawMarkers(markers, { radius = 0.02, color = '#ffffff', opacity = 1 } = {}) {
       this.assertActive();
       if (!markers?.length || opacity <= 0) return;
       const p = this.sketch;
       this._patchRendererBuffers();
       const N = markers.length;
-      const V = N * 24;
+      const V = N * BALL_CORNERS;
       if (!this._markerGeom || this._markerGeomCount !== N) {
         if (this._markerGeom && typeof p.freeGeometry === 'function') p.freeGeometry(this._markerGeom);
         const geom = p.buildGeometry(() => {});
         geom._edgesToVertices = () => {};
         const normArr = new Float32Array(V * 3);
-        for (let i = 0; i < N; i++) {
-          for (let t = 0; t < 8; t++) {
-            const nObj = OCTA_NORMALS[t];
-            for (let k = 0; k < 3; k++) {
-              const no = ((i * 24) + t * 3 + k) * 3;
-              normArr[no] = nObj.x;
-              normArr[no + 1] = nObj.y;
-              normArr[no + 2] = nObj.z;
-            }
-          }
-        }
+        for (let i = 0; i < N; i++) normArr.set(BALL, i * BALL.length);
         geom.vertices = { length: V, _flatFloat32: new Float32Array(V * 3) };
         geom.vertexNormals = { length: V, _flatFloat32: normArr };
         geom.vertexColors = new Float32Array(V * 4);
@@ -695,22 +704,14 @@ export function manifoldAddon(p5, fn, lifecycles) {
         const r = m.radius ?? radius;
         const c = m.color ? (Array.isArray(m.color) ? m.color : hexToRgb(m.color)) : defRgb;
         const a = m.opacity ?? opacity;
-        const base = i * 24;
-        for (let t = 0; t < 8; t++) {
-          const tri = OCTA_TRIS[t];
-          for (let k = 0; k < 3; k++) {
-            const vi = base + t * 3 + k;
-            const ov = OCTA_VERTS[tri[k]];
-            const po = vi * 3;
-            posArr[po] = pos[0] + ov[0] * r;
-            posArr[po + 1] = pos[1] + ov[1] * r;
-            posArr[po + 2] = pos[2] + ov[2] * r;
-            const co = vi * 4;
-            vc[co] = c[0];
-            vc[co + 1] = c[1];
-            vc[co + 2] = c[2];
-            vc[co + 3] = a;
-          }
+        for (let k = 0, po = i * BALL.length, co = i * BALL_CORNERS * 4; k < BALL.length; k += 3, po += 3, co += 4) {
+          posArr[po] = pos[0] + BALL[k] * r;
+          posArr[po + 1] = pos[1] + BALL[k + 1] * r;
+          posArr[po + 2] = pos[2] + BALL[k + 2] * r;
+          vc[co] = c[0];
+          vc[co + 1] = c[1];
+          vc[co + 2] = c[2];
+          vc[co + 3] = a;
         }
       }
       geom.dirtyFlags.vertices = true;

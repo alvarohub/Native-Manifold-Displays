@@ -129,6 +129,7 @@
     surfaceConnection: () => surfaceConnection,
     surfaceEdges: () => surfaceEdges,
     surfacePatch: () => surfacePatch,
+    tautPath: () => tautPath,
     tetrahedronMesh: () => tetrahedronMesh,
     torusMesh: () => torusMesh,
     trace: () => trace,
@@ -1401,15 +1402,17 @@
     }
     return disk;
   }
-  function logMap(surface, a, b, { R = null, maxR = Infinity } = {}) {
+  function logMap(surface, a, b, { R = null, maxR = Infinity, straight = true } = {}) {
     const faceA = surface.faceById(a.faceId);
     const reach = surface.maxUnfoldRadius ?? (surface.maxUnfoldRadius = surface.faces.reduce((sum, f) => sum + f.size, 0));
     let radius = R ?? faceA.size * 2;
-    let disk = develop(surface, a.faceId, radius);
+    let disk = develop(surface, a.faceId, radius, { straight });
     while (!disk.has(b.faceId)) {
-      if (R !== null || radius * 2 > maxR || radius > reach) return null;
+      if (R !== null || radius * 2 > maxR || radius > reach) {
+        return straight ? logMap(surface, a, b, { R, maxR, straight: false }) : null;
+      }
       radius *= 2;
-      disk = develop(surface, a.faceId, radius);
+      disk = develop(surface, a.faceId, radius, { straight });
     }
     const pa = disk.toPlane(a);
     const pb = disk.toPlane(b);
@@ -2365,6 +2368,221 @@
     if (shot?.converged) return { ...shot, method: "shooting" };
     const path = edgePath(surface, a, b);
     return path ? { ...path, converged: false, shootingMiss: shot?.miss ?? Infinity } : null;
+  }
+  function tautPath(surface, a, b, { maxReroutes = 400 } = {}) {
+    if (a.faceId === b.faceId) {
+      return { polyline: [a, b], length: Math.hypot(b.x - a.x, b.y - a.y), bends: [], faces: [a.faceId], method: "taut" };
+    }
+    if (!surface.vertices) throw new Error("tautPath requires a triangle-mesh surface");
+    const chain = faceChain(surface, a, b);
+    if (!chain) return null;
+    let best = pullTaut(surface, a, b, chain);
+    const settled = /* @__PURE__ */ new Set();
+    for (let n = 0; n < maxReroutes; n++) {
+      let pick = null;
+      for (const bend of best.bends) {
+        const info = surface.vertices[bend.vertex];
+        const far = info.angleSum - (Math.PI + Math.abs(bend.turn));
+        if (!info.boundary && !settled.has(bend.vertex) && far < Math.PI - 1e-9 && (!pick || far < pick.far)) pick = { ...bend, far };
+      }
+      if (!pick) break;
+      const rerouted = goRound(surface, best.chain, pick);
+      const next = rerouted && pullTaut(surface, a, b, rerouted);
+      if (next && next.length < best.length - 1e-12) best = next;
+      else settled.add(pick.vertex);
+    }
+    return {
+      polyline: best.polyline,
+      length: best.length,
+      bends: best.bends.map(({ vertex, turn }) => ({ vertex, angleSum: surface.vertices[vertex].angleSum, turn })),
+      faces: best.chain.faces,
+      method: "taut"
+    };
+  }
+  var faceIndex = /* @__PURE__ */ new WeakMap();
+  function faceChain(surface, a, b, steps = 4) {
+    let index = faceIndex.get(surface);
+    if (!index) faceIndex.set(surface, index = new Map(surface.faces.map((f, i) => [f.id, i])));
+    const m = steps;
+    const at = /* @__PURE__ */ new Map();
+    const point = (f, e, i) => {
+      const key = (index.get(f.id) * 3 + e) * m + i;
+      let p = at.get(key);
+      if (!p) {
+        const t = (i + 1) / (m + 1);
+        const [p0, p1] = [f.verts2[e], f.verts2[(e + 1) % 3]];
+        at.set(key, p = surface.to3D(f, p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])));
+      }
+      return p;
+    };
+    const pb = surface.to3D(b);
+    const goal = (p) => len3(sub3(pb, p));
+    const g = /* @__PURE__ */ new Map();
+    const prev = /* @__PURE__ */ new Map();
+    const heap = [];
+    const expand = (f, from, d, entry, parent) => {
+      for (let e = 0; e < 3; e++) {
+        if (e === entry || !f.edges[e]) continue;
+        for (let i = 0; i < m; i++) {
+          const p = point(f, e, i);
+          const key = (index.get(f.id) * 3 + e) * m + i;
+          const nd = d + len3(sub3(p, from));
+          if (nd >= (g.get(key) ?? Infinity)) continue;
+          g.set(key, nd);
+          prev.set(key, parent);
+          push(heap, { key, f, e, p, g: nd, d: nd + goal(p) });
+        }
+      }
+    };
+    const fa = surface.faceById(a.faceId);
+    expand(fa, surface.to3D(a), 0, -1, -1);
+    let best = Infinity;
+    let last = null;
+    while (heap.length) {
+      const s = pop(heap);
+      if (s.d >= best) break;
+      if (s.g !== g.get(s.key)) continue;
+      const link = s.f.edges[s.e];
+      const next = surface.faceById(link.toFaceId);
+      if (next.id === b.faceId) {
+        const total = s.g + goal(s.p);
+        if (total < best) [best, last] = [total, s];
+        continue;
+      }
+      expand(next, s.p, s.g, link.toEdge, s.key);
+    }
+    if (!last) return null;
+    const faces = [];
+    const exits = [];
+    const ids = surface.faces;
+    for (let key = last.key; key !== -1; key = prev.get(key)) {
+      const e = Math.floor(key / m) % 3;
+      faces.push(ids[Math.floor(key / (3 * m))].id);
+      exits.push(e);
+    }
+    faces.reverse();
+    exits.reverse();
+    faces.push(b.faceId);
+    return { faces, exits };
+  }
+  function pullTaut(surface, a, b, chain) {
+    const { faces, exits } = chain;
+    const maps = [{ M: I2(), t: [0, 0] }];
+    for (let k = 0; k < exits.length; k++) maps.push(composeRigid(maps[k], invertRigid(surface.faceById(faces[k]).edges[exits[k]])));
+    const mid = (k) => {
+      const v = surface.faceById(faces[k]).verts2;
+      return applyRigid(maps[k], [(v[0][0] + v[1][0] + v[2][0]) / 3, (v[0][1] + v[1][1] + v[2][1]) / 3]);
+    };
+    const end = applyRigid(maps[faces.length - 1], [b.x, b.y]);
+    const portals = [{ L: [a.x, a.y], R: [a.x, a.y] }];
+    for (let k = 0; k < exits.length; k++) {
+      const face = surface.faceById(faces[k]);
+      const e = exits[k];
+      const p = { x: applyRigid(maps[k], face.verts2[e]), v: face.vidx[e] };
+      const q = { x: applyRigid(maps[k], face.verts2[(e + 1) % 3]), v: face.vidx[(e + 1) % 3] };
+      const left2 = cross2(sub2(mid(k + 1), mid(k)), sub2(p.x, scl2(add2(p.x, q.x), 0.5))) > 0;
+      const [L, R] = left2 ? [p, q] : [q, p];
+      portals.push({ L: L.x, R: R.x, vL: L.v, vR: R.v });
+    }
+    portals.push({ L: end, R: end });
+    const same = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) < 1e-12;
+    const path = [{ x: portals[0].L, k: 0, v: null }];
+    let apex = portals[0].L;
+    let left = apex;
+    let right = apex;
+    let li = 0;
+    let ri = 0;
+    for (let i = 1; i < portals.length; i++) {
+      const { L, R } = portals[i];
+      if (cross2(sub2(right, apex), sub2(R, apex)) >= 0) {
+        if (same(apex, right) || cross2(sub2(left, apex), sub2(R, apex)) < 0) {
+          right = R;
+          ri = i;
+        } else {
+          if (!same(left, apex)) path.push({ x: left, k: li, v: portals[li].vL });
+          apex = right = left;
+          ri = li;
+          i = li;
+          continue;
+        }
+      }
+      if (cross2(sub2(left, apex), sub2(L, apex)) <= 0) {
+        if (same(apex, left) || cross2(sub2(right, apex), sub2(L, apex)) > 0) {
+          left = L;
+          li = i;
+        } else {
+          if (!same(right, apex)) path.push({ x: right, k: ri, v: portals[ri].vR });
+          apex = left = right;
+          li = ri;
+          i = ri;
+          continue;
+        }
+      }
+    }
+    if (path[path.length - 1].k === portals.length - 1) path.pop();
+    path.push({ x: end, k: portals.length - 1, v: null });
+    let length = 0;
+    const bends = [];
+    for (let j2 = 1; j2 < path.length; j2++) {
+      length += len2(sub2(path[j2].x, path[j2 - 1].x));
+      if (j2 < path.length - 1) {
+        const din = sub2(path[j2].x, path[j2 - 1].x);
+        const dout = sub2(path[j2 + 1].x, path[j2].x);
+        bends.push({ vertex: path[j2].v, k: path[j2].k, turn: Math.atan2(cross2(din, dout), dot2(din, dout)) });
+      }
+    }
+    const polyline = [a];
+    let j = 0;
+    for (let s = 1; s < portals.length - 1; s++) {
+      while (j < path.length - 2 && path[j + 1].k < s) j++;
+      const P = path[j].x;
+      const Q = path[j + 1].x;
+      const { L, R } = portals[s];
+      let X;
+      if (path[j + 1].k === s) X = Q;
+      else {
+        const d = sub2(Q, P);
+        const w = sub2(R, L);
+        const den = cross2(d, w);
+        const t = Math.abs(den) < 1e-15 ? 0 : Math.max(0, Math.min(1, cross2(sub2(L, P), d) / den));
+        X = add2(L, scl2(w, t));
+      }
+      for (const k of [s - 1, s]) {
+        const [x, y] = applyRigid(invertRigid(maps[k]), X);
+        polyline.push({ faceId: faces[k], x, y });
+      }
+    }
+    polyline.push(b);
+    return { polyline, length, bends, chain };
+  }
+  function goRound(surface, chain, bend) {
+    const { faces, exits } = chain;
+    const v = bend.vertex;
+    const has = (k) => k >= 0 && k < faces.length && surface.faceById(faces[k]).vidx.includes(v);
+    let i = bend.k - 1;
+    let j = bend.k;
+    while (has(i - 1)) i--;
+    while (has(j + 1)) j++;
+    const start = surface.faceById(faces[i]);
+    const corner = start.vidx.indexOf(v);
+    let edge = exits[i] === corner ? (corner + 2) % 3 : corner;
+    const walk = [];
+    const steps = [edge];
+    for (let n = 0; n < 64; n++) {
+      const g = surface.faceById(walk.length ? walk[walk.length - 1] : faces[i]).edges[edge];
+      if (!g) return null;
+      walk.push(g.toFaceId);
+      if (g.toFaceId === faces[j]) break;
+      const next = surface.faceById(g.toFaceId);
+      const c = next.vidx.indexOf(v);
+      edge = g.toEdge === c ? (c + 2) % 3 : c;
+      steps.push(edge);
+      if (n === 63) return null;
+    }
+    return {
+      faces: [...faces.slice(0, i + 1), ...walk, ...faces.slice(j + 1)],
+      exits: [...exits.slice(0, i), ...steps, ...exits.slice(j)]
+    };
   }
 
   // src/core/sequencer.js
@@ -4041,6 +4259,42 @@
     const nz = (OCTA_VERTS[a][2] + OCTA_VERTS[b][2] + OCTA_VERTS[c][2]) / Math.sqrt(3);
     return { x: nx, y: ny, z: nz };
   });
+  var BALL = (() => {
+    const t = (1 + Math.sqrt(5)) / 2;
+    const v = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+    const f = [
+      [0, 11, 5],
+      [0, 5, 1],
+      [0, 1, 7],
+      [0, 7, 10],
+      [0, 10, 11],
+      [1, 5, 9],
+      [5, 11, 4],
+      [11, 10, 2],
+      [10, 7, 6],
+      [7, 1, 8],
+      [3, 9, 4],
+      [3, 4, 2],
+      [3, 2, 6],
+      [3, 6, 8],
+      [3, 8, 9],
+      [4, 9, 5],
+      [2, 4, 11],
+      [6, 2, 10],
+      [8, 6, 7],
+      [9, 8, 1]
+    ];
+    const unit = (p) => p.map((c) => c / Math.hypot(...p));
+    const mid = (a, b) => unit(a.map((c, i) => c + b[i]));
+    const corners = [];
+    for (const [a, b, c] of f) {
+      const [A, B, C] = [v[a], v[b], v[c]].map(unit);
+      const [ab, bc, ca] = [mid(A, B), mid(B, C), mid(C, A)];
+      corners.push(A, ab, ca, ab, B, bc, ca, bc, C, ab, bc, ca);
+    }
+    return Float32Array.from(corners.flat());
+  })();
+  var BALL_CORNERS = BALL.length / 3;
   function hslToRgb(h, s, l) {
     const a = s * Math.min(l, 1 - l);
     const f = (n) => {
@@ -4621,14 +4875,14 @@
           p.pop();
         }
       }
-      // Fast single-draw-call batched 3D markers (particles, chain beads, read-heads).
+      // Fast single-draw-call batched 3D markers (particles, chain beads, read-heads): small smooth balls.
       drawMarkers(markers, { radius = 0.02, color = "#ffffff", opacity = 1 } = {}) {
         this.assertActive();
         if (!markers?.length || opacity <= 0) return;
         const p = this.sketch;
         this._patchRendererBuffers();
         const N = markers.length;
-        const V = N * 24;
+        const V = N * BALL_CORNERS;
         if (!this._markerGeom || this._markerGeomCount !== N) {
           if (this._markerGeom && typeof p.freeGeometry === "function") p.freeGeometry(this._markerGeom);
           const geom2 = p.buildGeometry(() => {
@@ -4636,17 +4890,7 @@
           geom2._edgesToVertices = () => {
           };
           const normArr = new Float32Array(V * 3);
-          for (let i = 0; i < N; i++) {
-            for (let t = 0; t < 8; t++) {
-              const nObj = OCTA_NORMALS[t];
-              for (let k = 0; k < 3; k++) {
-                const no = (i * 24 + t * 3 + k) * 3;
-                normArr[no] = nObj.x;
-                normArr[no + 1] = nObj.y;
-                normArr[no + 2] = nObj.z;
-              }
-            }
-          }
+          for (let i = 0; i < N; i++) normArr.set(BALL, i * BALL.length);
           geom2.vertices = { length: V, _flatFloat32: new Float32Array(V * 3) };
           geom2.vertexNormals = { length: V, _flatFloat32: normArr };
           geom2.vertexColors = new Float32Array(V * 4);
@@ -4663,22 +4907,14 @@
           const r = m.radius ?? radius;
           const c = m.color ? Array.isArray(m.color) ? m.color : hexToRgb(m.color) : defRgb;
           const a = m.opacity ?? opacity;
-          const base = i * 24;
-          for (let t = 0; t < 8; t++) {
-            const tri = OCTA_TRIS[t];
-            for (let k = 0; k < 3; k++) {
-              const vi = base + t * 3 + k;
-              const ov = OCTA_VERTS[tri[k]];
-              const po = vi * 3;
-              posArr[po] = pos[0] + ov[0] * r;
-              posArr[po + 1] = pos[1] + ov[1] * r;
-              posArr[po + 2] = pos[2] + ov[2] * r;
-              const co = vi * 4;
-              vc[co] = c[0];
-              vc[co + 1] = c[1];
-              vc[co + 2] = c[2];
-              vc[co + 3] = a;
-            }
+          for (let k = 0, po = i * BALL.length, co = i * BALL_CORNERS * 4; k < BALL.length; k += 3, po += 3, co += 4) {
+            posArr[po] = pos[0] + BALL[k] * r;
+            posArr[po + 1] = pos[1] + BALL[k + 1] * r;
+            posArr[po + 2] = pos[2] + BALL[k + 2] * r;
+            vc[co] = c[0];
+            vc[co + 1] = c[1];
+            vc[co + 2] = c[2];
+            vc[co + 3] = a;
           }
         }
         geom.dirtyFlags.vertices = true;

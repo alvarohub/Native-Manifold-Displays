@@ -108,8 +108,8 @@
       "slug": "curvature-and-paths",
       "group": "geometry",
       "title": "Curvature and shortest paths",
-      "blurb": "Colour a surface by Gaussian curvature, mean curvature or angle deficit, then click two points to compare the straight geodesic, the route along mesh edges and the chord through space.",
-      "concept": "Discrete differential geometry: curvature, Gauss–Bonnet and geodesic distance computed from a bare mesh.",
+      "blurb": "Colour a surface by Gaussian curvature, mean curvature or angle deficit, then click two points: the shortest path pulled taut along the surface, the best straight geodesic, and the chord through space. On a mesh the shortest path is not always straight: sometimes it must wrap a saddle vertex.",
+      "concept": "Discrete differential geometry: curvature, Gauss–Bonnet, straight geodesics and shortest paths computed from a bare mesh.",
       "keys": [
         [
           "click",
@@ -118,6 +118,10 @@
         [
           "C",
           "colour"
+        ],
+        [
+          "E",
+          "mesh"
         ],
         [
           "space",

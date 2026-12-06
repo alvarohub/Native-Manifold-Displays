@@ -37,8 +37,9 @@ A `Surface` is a triangle mesh wrapped as an atlas of charts. Every face is a fl
 | `vertexFan`, `holonomy`, `coneContinuation` | Behaviour at cone points: fan of faces, angle defect, and the continuation rule |
 | `transportAlong(surface, crossings, vec)` | Parallel-transport a vector along a trace |
 | `GeodesicDisk`, `develop(surface, faceId, R, { straight })` | Unfold a disk of radius `R` around a face into the plane. `straight: true` keeps only faces reached by straight rays from the centre, so plane distances are surface distances even on saddle regions (used by particle neighbour search) |
-| `logMap(surface, a, b)`, `distance(surface, a, b)`, `geodesicBetween(surface, a, b)` | Local distance, direction and path estimates, not an exact global metric. Check `converged` on a shooting result. |
+| `logMap(surface, a, b, { straight })`, `distance(surface, a, b)`, `geodesicBetween(surface, a, b)` | Local distance, direction and path estimates, not an exact global metric. `logMap` unfolds with `straight: true` by default and falls back to the plain unfolding when no straight ray reaches `b`. Check `converged` on a shooting result. |
 | `geodesicSearch(surface, a, b, { rays })` | Shoots straight geodesics from `a` in many directions and refines the nearest hits on `b` by Newton steps. Returns the shortest one found, `{ polyline, length, gap, converged, candidates }`, or `null`. Not a certified global shortest path: on a mesh the shortest path may bend round a saddle vertex. |
+| `tautPath(surface, a, b)` | Shortest path along a triangle-mesh surface, pulled taut like a string through a corridor of faces. Straight except where it wraps saddle vertices. Returns `{ polyline, length, bends: [{ vertex, angleSum, turn }], faces }`, or `null` if `b` is unreachable. Locally shortest (no shorter path nearby), not certified globally shortest. |
 | `shortestPath(surface, a, b)` | Reserved for an exact global solver. Currently throws `ERR_NOT_IMPLEMENTED`; see [Geodesic motion](../background/GEODESIC_MOTION.md). |
 
 Quick example, in plain Node:
