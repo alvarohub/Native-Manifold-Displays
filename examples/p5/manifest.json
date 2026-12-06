@@ -178,12 +178,16 @@
       "slug": "sequencer",
       "group": "play",
       "title": "Geodesic step sequencer",
-      "blurb": "Read-heads travel along geodesics and play a note whenever they cross an armed cell of the surface.",
+      "blurb": "Read-heads travel along geodesics and play a note whenever they cross an armed cell. Click cells to write your own pattern on the torus.",
       "concept": "Geodesic read-heads turn the surface into a score.",
       "keys": [
         [
           "click",
-          "start the sound"
+          "arm / silence a cell (first click starts the sound)"
+        ],
+        [
+          "C",
+          "silence all"
         ]
       ]
     },
