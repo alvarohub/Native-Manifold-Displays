@@ -6,7 +6,7 @@ Every folder here is one self-contained sketch: `index.html` + `sketch.js`, plai
 examples/p5/<slug>/index.html   loads p5 + dist/p5.manifold.min.js + sketch.js, one-line caption
 examples/p5/<slug>/sketch.js    the whole example (aim for 40–90 lines, hard limit 120)
 examples/p5/shared/example.css  full-window canvas + caption styling (do not duplicate)
-examples/p5/manifest.json       gallery listing (slug, title, blurb, tags)
+examples/p5/manifest.json       gallery listing: groups, and per sketch slug, group, title, blurb, concept, keys
 ```
 
 Start from [hello/](./hello/): copy its `index.html`, change the `<title>` and the caption, write a new `sketch.js`.

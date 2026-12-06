@@ -1,4 +1,4 @@
-// Gallery page: reads p5/manifest.json and builds one live card per example.
+// Gallery page: reads p5/manifest.json and builds one section per group, one live card per example.
 (async function () {
   const cards = document.getElementById('cards');
   const filters = document.getElementById('filters');
@@ -21,54 +21,58 @@
   const items = manifest.examples;
   const nodes = new Map();
 
-  for (const ex of items) {
-    const card = document.createElement('article');
-    card.className = 'card';
-    card.id = ex.slug;
-    card.innerHTML = `
+  // One section per group, in manifest order, with a jump link for each.
+  for (const group of manifest.groups) {
+    const members = items.filter((ex) => ex.group === group.id);
+    if (!members.length) continue;
+    const link = document.createElement('a');
+    link.className = 'chip';
+    link.href = `#${group.id}`;
+    link.textContent = group.title;
+    filters.append(link);
+
+    const section = document.createElement('section');
+    section.className = 'group';
+    section.id = group.id;
+    section.innerHTML = '<h2></h2><p class="group-blurb"></p><div class="cards"></div>';
+    section.querySelector('h2').textContent = group.title;
+    section.querySelector('p').textContent = group.blurb;
+    cards.append(section);
+    for (const ex of members) section.querySelector('.cards').append(card(ex));
+  }
+
+  function card(ex) {
+    const node = document.createElement('article');
+    node.className = 'card';
+    node.id = ex.slug;
+    node.innerHTML = `
       <div class="stage"><div class="poster">loading…</div></div>
       <div class="body">
         <h3></h3>
         <p></p>
-        <div class="tags"></div>
+        <p class="concept"><b>Shows:</b> <span></span></p>
         <div class="meta"></div>
         <div class="actions">
           <a class="btn small" href="p5/${ex.slug}/">Open full page ↗</a>
           <button class="btn small" type="button">Source</button>
         </div>
       </div>`;
-    card.querySelector('h3').textContent = ex.title;
-    card.querySelector('p').textContent = ex.blurb;
-    card.querySelector('.meta').textContent = ex.interaction ?? '';
-    for (const tag of ex.tags ?? []) {
-      const span = document.createElement('span');
-      span.className = 'tag';
-      span.textContent = tag;
-      card.querySelector('.tags').append(span);
+    node.querySelector('h3').textContent = ex.title;
+    node.querySelector('p').textContent = ex.blurb;
+    node.querySelector('.concept span').textContent = ex.concept;
+    const meta = node.querySelector('.meta');
+    for (const [key, action] of [['drag', 'orbit'], ...(ex.keys ?? [])]) {
+      const item = document.createElement('span');
+      const kbd = document.createElement('kbd');
+      kbd.textContent = key;
+      item.append(kbd, ` ${action}`);
+      meta.append(item);
     }
-    card.querySelector('button').addEventListener('click', () => showSource(ex));
-    cards.append(card);
-    Site.lazyStage(card.querySelector('.stage'), `p5/${ex.slug}/`, ex.title);
-    nodes.set(ex.slug, card);
+    node.querySelector('button').addEventListener('click', () => showSource(ex));
+    Site.lazyStage(node.querySelector('.stage'), `p5/${ex.slug}/`, ex.title);
+    nodes.set(ex.slug, node);
+    return node;
   }
-
-  // Tag filters
-  const tags = ['all', ...new Set(items.flatMap((ex) => ex.tags ?? []))];
-  let active = 'all';
-  const chips = tags.map((tag) => {
-    const chip = document.createElement('button');
-    chip.className = 'chip';
-    chip.type = 'button';
-    chip.textContent = tag;
-    chip.setAttribute('aria-pressed', String(tag === active));
-    chip.addEventListener('click', () => {
-      active = tag;
-      for (const c of chips) c.setAttribute('aria-pressed', String(c === chip));
-      for (const ex of items) nodes.get(ex.slug).hidden = tag !== 'all' && !(ex.tags ?? []).includes(tag);
-    });
-    filters.append(chip);
-    return chip;
-  });
 
   async function showSource(ex) {
     document.getElementById('src-title').textContent = `${ex.title}: p5/${ex.slug}/sketch.js`;

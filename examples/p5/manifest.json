@@ -1,115 +1,264 @@
 {
-  "$comment": "Single source of truth for the gallery page (examples/index.html) and tests/smoke.mjs. Add a new example here when you add its folder.",
+  "$comment": "Single source of truth for the gallery page (examples/index.html) and tests/smoke.mjs. Add a new example here when you add its folder: group (one of groups[].id), title, blurb, concept (the one idea it shows) and keys ([key, action] pairs; drag-to-orbit is implied).",
+  "groups": [
+    {
+      "id": "basics",
+      "title": "Drawing on a surface",
+      "blurb": "The core idea: an ordinary flat p5 drawing becomes ink that lives on a curved surface. Start here."
+    },
+    {
+      "id": "geometry",
+      "title": "Geometry of a curved world",
+      "blurb": "What straight, near and curved mean when the world is the surface itself. Everything is measured on the mesh, with no formula for the shape."
+    },
+    {
+      "id": "imprint",
+      "title": "Big drawings: wrapping and self-crossing",
+      "blurb": "A small drawing sits flat on the surface; a big one must be carried across it. How it is carried, and what happens when it wraps round and meets itself, are choices."
+    },
+    {
+      "id": "media",
+      "title": "Text, images and video",
+      "blurb": "Moving pictures as textures that slide over the surface and come back changed by its topology."
+    },
+    {
+      "id": "universes",
+      "title": "Manifold universes",
+      "blurb": "Simulations whose whole universe is the surface: no edge to fall off, and a shape and topology the inhabitants can feel."
+    },
+    {
+      "id": "play",
+      "title": "Instruments and games",
+      "blurb": "Interactive pieces you play: a step sequencer and a ship to fly. Games on a torus or a Klein bottle come next."
+    }
+  ],
   "examples": [
     {
       "slug": "hello",
+      "group": "basics",
       "title": "Hello, manifold",
-      "blurb": "Three p5 drawings slide across the edges of a cube. Each one starts as a flat graphics buffer.",
-      "tags": ["start here", "imprint", "cube"],
-      "interaction": "drag to orbit"
-    },
-    {
-      "slug": "text-on-torus",
-      "title": "Text on a torus",
-      "blurb": "Readable, upright text printed on the skin of a doughnut and gliding around it along a geodesic.",
-      "tags": ["imprint", "text", "torus"],
-      "interaction": "drag to orbit"
-    },
-    {
-      "slug": "svg-on-klein",
-      "title": "SVG on a Klein bottle",
-      "blurb": "A Bézier heart and the outlines of two letters glide over different folds of a Klein bottle. Both start as ordinary SVG paths.",
-      "tags": ["imprint", "svg", "non-orientable"],
-      "interaction": "drag to orbit"
-    },
-    {
-      "slug": "video-on-mobius",
-      "title": "Video on a Möbius band",
-      "blurb": "A moving image slides around a Möbius band and returns mirrored after one loop. Press C to swap in your webcam.",
-      "tags": ["imprint", "video", "non-orientable"],
-      "interaction": "drag to orbit · C: webcam"
-    },
-    {
-      "slug": "imprint-modes",
-      "title": "Four ways to imprint a curve",
-      "blurb": "The same fractal curve put on a surface by dead reckoning, exponential map, Fermi coordinates and projection.",
-      "tags": ["imprint", "fractal", "concepts"],
-      "interaction": "drag to orbit"
-    },
-    {
-      "slug": "geodesic-fan",
-      "title": "A straight line on a curved world",
-      "blurb": "What a straight line looks like on a curved world: dozens of geodesics shot from one point, wrapping around cubes, tori and spheres.",
-      "tags": ["geodesics", "concepts"],
-      "interaction": "drag to orbit"
-    },
-    {
-      "slug": "particles",
-      "title": "Swarm on a torus",
-      "blurb": "A swarm gliding with inertia along geodesics, pushing each other apart and swirling over the surface.",
-      "tags": ["simulation", "particles"],
-      "interaction": "drag to orbit"
-    },
-    {
-      "slug": "life",
-      "title": "Life on a bagel",
-      "blurb": "Conway's cellular automaton running on the quads of a mesh, where gliders wrap around the handle of a torus.",
-      "tags": ["simulation", "cellular automaton"],
-      "interaction": "drag to orbit"
-    },
-    {
-      "slug": "sequencer",
-      "title": "Geodesic step sequencer",
-      "blurb": "Read-heads travel along geodesics and play a note whenever they cross an armed cell of the surface.",
-      "tags": ["sound", "sequencer"],
-      "interaction": "click to start the sound"
-    },
-    {
-      "slug": "pilot",
-      "title": "Geodesic pilot",
-      "blurb": "Steer a little vehicle across the surface; going straight means following a geodesic, and it leaves a glowing trail.",
-      "tags": ["interaction", "geodesics"],
-      "interaction": "arrows / WASD"
+      "blurb": "Three ordinary p5 drawings slide over a cube, a dodecahedron, a torus and a Klein bottle, wrapping across edges and corners.",
+      "concept": "Any p5 graphics buffer can be imprinted on a surface and moved along it.",
+      "keys": [
+        [
+          "space",
+          "next surface"
+        ],
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
     },
     {
       "slug": "paint",
+      "group": "basics",
       "title": "Paint on a Klein bottle",
       "blurb": "Hold shift and drag to paint strokes that stick to the surface.",
-      "tags": ["interaction", "drawing"],
-      "interaction": "shift + drag: paint · C: clear"
-    },
-    {
-      "slug": "surface-zoo",
-      "title": "Surface zoo",
-      "blurb": "Eight built-in surfaces take turns. Their colours show curvature; their captions describe topology.",
-      "tags": ["surfaces", "curvature"],
-      "interaction": "drag to orbit · space: next surface",
-      "delays": [3500, 6500]
-    },
-    {
-      "slug": "blobchain-clock",
-      "title": "Blobchain clock",
-      "blurb": "A live clock whose digits are outlines drawn on a torus, with glowing blobs travelling along the strokes.",
-      "tags": ["text", "clock", "particles"],
-      "interaction": "drag to orbit"
+      "concept": "Picking: the mouse ray finds a point on the surface, and strokes are stored in surface coordinates.",
+      "keys": [
+        [
+          "shift + drag",
+          "paint"
+        ],
+        [
+          "C",
+          "clear"
+        ]
+      ]
     },
     {
       "slug": "instance-mode",
+      "group": "basics",
       "title": "Instance mode",
       "blurb": "Two independent manifold sketches side by side, written in p5 instance mode for embedding in apps and frameworks.",
-      "tags": ["start here", "instance mode"],
-      "interaction": "drag to orbit"
+      "concept": "Every p5 instance gets its own surface, camera and imprints.",
+      "keys": []
+    },
+    {
+      "slug": "geodesic-fan",
+      "group": "geometry",
+      "title": "A straight line on a curved world",
+      "blurb": "Dozens of straight lines shot from one point. They refocus where the surface curves like a ball and spread apart on saddles.",
+      "concept": "Geodesics: walking straight ahead on a curved surface.",
+      "keys": [
+        [
+          "click",
+          "fire from there"
+        ],
+        [
+          "space",
+          "next world"
+        ],
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
+    },
+    {
+      "slug": "curvature-and-paths",
+      "group": "geometry",
+      "title": "Curvature and shortest paths",
+      "blurb": "Colour a surface by Gaussian curvature, mean curvature or angle deficit, then click two points to compare the straight geodesic, the route along mesh edges and the chord through space.",
+      "concept": "Discrete differential geometry: curvature, Gauss–Bonnet and geodesic distance computed from a bare mesh.",
+      "keys": [
+        [
+          "click",
+          "A, then B"
+        ],
+        [
+          "C",
+          "colour"
+        ],
+        [
+          "space",
+          "next surface"
+        ],
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
+    },
+    {
+      "slug": "imprint-modes",
+      "group": "imprint",
+      "title": "Four ways to imprint a curve",
+      "blurb": "The same fractal curve put on a surface by dead reckoning, exponential map, Fermi coordinates and projection.",
+      "concept": "Imprint mappings: how a flat drawing is carried onto a curved surface.",
+      "keys": []
+    },
+    {
+      "slug": "svg-on-klein",
+      "group": "imprint",
+      "title": "SVG on a Klein bottle",
+      "blurb": "A Bézier heart and the outlines of two letters glide over different folds of a Klein bottle. Both start as ordinary SVG paths.",
+      "concept": "Vector outlines imprinted as surface curves, not pixels.",
+      "keys": []
+    },
+    {
+      "slug": "text-on-torus",
+      "group": "media",
+      "title": "Text on a torus",
+      "blurb": "Readable, upright text printed on the skin of a doughnut and gliding around it along a geodesic.",
+      "concept": "A p5 text() poster bends round the tube as it travels.",
+      "keys": []
+    },
+    {
+      "slug": "video-on-mobius",
+      "group": "media",
+      "title": "Video on a Möbius band",
+      "blurb": "A moving image slides around a Möbius band and returns mirrored after one loop. Press C to swap in your webcam.",
+      "concept": "Non-orientability: one lap round a Möbius band flips left and right.",
+      "keys": [
+        [
+          "C",
+          "webcam"
+        ]
+      ]
+    },
+    {
+      "slug": "particles",
+      "group": "universes",
+      "title": "Swarm on a torus",
+      "blurb": "A swarm gliding with inertia along geodesics, pushing each other apart and swirling over the surface.",
+      "concept": "Particles that move along geodesics and feel forces measured over the surface.",
+      "keys": []
+    },
+    {
+      "slug": "life",
+      "group": "universes",
+      "title": "Life on a bagel",
+      "blurb": "Conway's cellular automaton running on the quads of a mesh, where gliders wrap around the handle of a torus.",
+      "concept": "A cellular automaton whose grid is the mesh itself, with no edges.",
+      "keys": []
+    },
+    {
+      "slug": "sequencer",
+      "group": "play",
+      "title": "Geodesic step sequencer",
+      "blurb": "Read-heads travel along geodesics and play a note whenever they cross an armed cell of the surface.",
+      "concept": "Geodesic read-heads turn the surface into a score.",
+      "keys": [
+        [
+          "click",
+          "start the sound"
+        ]
+      ]
+    },
+    {
+      "slug": "pilot",
+      "group": "play",
+      "title": "Geodesic pilot",
+      "blurb": "Steer a little ship across the surface; going straight means following a geodesic, and it leaves a glowing trail.",
+      "concept": "Steering on a surface: turn, then go straight along a geodesic.",
+      "keys": [
+        [
+          "← →",
+          "steer"
+        ],
+        [
+          "↑ ↓",
+          "speed"
+        ]
+      ]
     }
   ],
   "advanced": [
-    { "path": "p5/imprint", "lib": "p5", "title": "Imprint studio (p5)", "blurb": "Draw, stamp text and SVG, trace fractals on any mesh with a full control panel." },
-    { "path": "p5/particles", "lib": "p5", "title": "Particles studio (p5)", "blurb": "Spring-and-repulsion particle systems with every parameter exposed." },
-    { "path": "p5/life", "lib": "p5", "title": "Life studio (p5)", "blurb": "Life-like automata on arbitrary meshes: rules, patterns, brushes." },
-    { "path": "p5/sequencer", "lib": "p5", "title": "Sequencer studio (p5)", "blurb": "The full geodesic topological sequencer: bands, scales, instruments." },
-    { "path": "p5/pilot", "lib": "p5", "title": "Addon pilot (p5)", "blurb": "The original addon test bench: a stroke wrapping around four cube faces and a rectangle folded over creases, as two independent instance-mode canvases." },
-    { "path": "p5/blobchain-clock", "lib": "p5", "title": "Blobchain clock and spring lettering (p5)", "blurb": "Spring chains of blobs that write text on a surface." },
-    { "path": "three/imprint", "lib": "three", "title": "Imprint studio (three.js)", "blurb": "Choose text, SVG, fractals, an image or video as the source. Compare mappings and move the placement on one surface." },
-    { "path": "three/particles", "lib": "three", "title": "Particles studio (three.js)", "blurb": "Particle systems on surfaces in three.js." },
-    { "path": "three/life", "lib": "three", "title": "Life studio (three.js)", "blurb": "Cellular automata on surfaces in three.js." }
+    {
+      "path": "p5/imprint",
+      "lib": "p5",
+      "title": "Imprint studio (p5)",
+      "blurb": "Draw, stamp text and SVG, trace fractals on any mesh with a full control panel."
+    },
+    {
+      "path": "p5/particles",
+      "lib": "p5",
+      "title": "Particles studio (p5)",
+      "blurb": "Spring-and-repulsion particle systems with every parameter exposed."
+    },
+    {
+      "path": "p5/life",
+      "lib": "p5",
+      "title": "Life studio (p5)",
+      "blurb": "Life-like automata on arbitrary meshes: rules, patterns, brushes."
+    },
+    {
+      "path": "p5/sequencer",
+      "lib": "p5",
+      "title": "Sequencer studio (p5)",
+      "blurb": "The full geodesic topological sequencer: bands, scales, instruments."
+    },
+    {
+      "path": "p5/pilot",
+      "lib": "p5",
+      "title": "Addon pilot (p5)",
+      "blurb": "The original addon test bench: a stroke wrapping around four cube faces and a rectangle folded over creases, as two independent instance-mode canvases."
+    },
+    {
+      "path": "p5/blobchain-clock",
+      "lib": "p5",
+      "title": "Blobchain clock and spring lettering (p5)",
+      "blurb": "Spring chains of blobs that write text on a surface."
+    },
+    {
+      "path": "three/imprint",
+      "lib": "three",
+      "title": "Imprint studio (three.js)",
+      "blurb": "Choose text, SVG, fractals, an image or video as the source. Compare mappings and move the placement on one surface."
+    },
+    {
+      "path": "three/particles",
+      "lib": "three",
+      "title": "Particles studio (three.js)",
+      "blurb": "Particle systems on surfaces in three.js."
+    },
+    {
+      "path": "three/life",
+      "lib": "three",
+      "title": "Life studio (three.js)",
+      "blurb": "Cellular automata on surfaces in three.js."
+    }
   ]
 }

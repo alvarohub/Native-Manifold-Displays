@@ -109,8 +109,14 @@ pre.code {
 .card h3 { margin: 0; }
 .card p { margin: 0; color: var(--dim); font-size: .93rem; }
 .card .meta { font-size: .82rem; color: var(--dim); }
-.card .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag { font-size: .75rem; padding: 1px 8px; border-radius: 999px; background: var(--panel-2); color: var(--dim); }
+.card .concept { color: var(--text); font-size: .88rem; }
+.card .concept b { color: var(--accent); font-weight: 600; }
+.card .meta { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+kbd { font-family: var(--mono); font-size: .78rem; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel-2); color: var(--white); }
+.group { scroll-margin-top: 70px; }
+.group h2 { margin-top: 1.6em; }
+.group-blurb { color: var(--dim); max-width: 70ch; }
+a.chip:hover { text-decoration: none; }
 .card .actions { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
 
 /* modal source viewer */

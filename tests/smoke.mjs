@@ -76,7 +76,8 @@ function checkStatic() {
     for (const f of ['index.html', 'sketch.js']) {
       if (!existsSync(join(root, 'examples/p5', e.slug, f))) fail(`manifest: examples/p5/${e.slug}/${f} missing`);
     }
-    for (const k of ['title', 'blurb', 'tags']) if (!e[k]) fail(`manifest: ${e.slug} has no ${k}`);
+    for (const k of ['group', 'title', 'blurb', 'concept']) if (!e[k]) fail(`manifest: ${e.slug} has no ${k}`);
+    if (!manifest.groups.some((g) => g.id === e.group)) fail(`manifest: ${e.slug} has unknown group ${e.group}`);
   }
   for (const a of manifest.advanced) {
     if (!existsSync(join(root, 'examples/advanced', a.path, 'index.html'))) fail(`manifest: advanced/${a.path} missing`);

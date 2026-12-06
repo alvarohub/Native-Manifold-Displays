@@ -34,7 +34,7 @@ See [architecture](docs/architecture.md). The rules of thumb:
 
 1. Copy `examples/p5/hello/` to `examples/p5/<your-name>/`.
 2. Follow the rules in the [authoring guide](examples/p5/README.md): global mode, no GUI, window-sized canvas, `display.fitView()`, time-based animation, `try/catch` around walks and imprints, local scripts only (no root-absolute URLs: the site is served from a sub-path).
-3. Add an entry (title, one-line blurb, tags, interaction) to [`examples/p5/manifest.json`](examples/p5/manifest.json). The gallery page and the smoke test both read it.
+3. Add an entry (group, title, one-line blurb, the concept it shows, keys) to [`examples/p5/manifest.json`](examples/p5/manifest.json). The gallery page and the smoke test both read it.
 4. Check it:
    ```bash
    node scripts/shot.mjs examples/p5/<your-name>/ --out /tmp/x.png --delays 2000,5000
