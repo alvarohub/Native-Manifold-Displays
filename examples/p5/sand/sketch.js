@@ -57,12 +57,12 @@ function draw() {
     gravity[k] = G * (cos(lean) * (sin(swing) * right[k] - cos(swing) * up[k]) - sin(lean) * direction[k]);
   }
   sand.step(dt, 2);
-  display.draw();
   const grains = sand.particles.map((p) => {
     const n = surface.normal(p.faceId);
     return { position: surface.to3D(p).map((c, k) => c + 0.02 * n[k]), color: p.rgb };
   });
-  display.drawMarkers(grains, { radius: SIZE * 0.5 });
+  // drawn in the overlay, so x-ray (T) shows the grains on the far side too
+  display.draw({ overlay: () => display.drawMarkers(grains, { radius: SIZE * 0.5 }) });
 }
 
 function keyPressed() {

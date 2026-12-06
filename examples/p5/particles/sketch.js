@@ -64,7 +64,6 @@ function draw() {
   ambientLight(110);
   directionalLight(200, 200, 200, -1, 1, -1);
   display.orbit();
-  display.draw();
 
   const lift = (pt) => surface.to3D(pt).map((c, k) => c + 0.012 * surface.normal(pt.faceId)[k]);
   const net = [];
@@ -72,11 +71,12 @@ function draw() {
     const path = surface.trace(p, dir, d).polyline.map(lift);
     for (let k = 1; k < path.length; k++) net.push({ a: path[k - 1], b: path[k] });
   }
-  display.drawSegments(net, { color: '#9fb4d8', opacity: 0.55, strokeWidth: 0.008 });
-  display.drawMarkers(
-    swarm.particles.map((p) => ({ position: lift(p), color: roomColor(p.room / spacing) })),
-    { radius: 0.12 * spacing },
-  );
+  const dots = swarm.particles.map((p) => ({ position: lift(p), color: roomColor(p.room / spacing) }));
+  // drawn in the overlay, so x-ray (T) shows the net on the far side too
+  display.draw({ overlay: () => {
+    display.drawSegments(net, { color: '#9fb4d8', opacity: 0.55, strokeWidth: 0.008 });
+    display.drawMarkers(dots, { radius: 0.12 * spacing });
+  } });
   const closest = min(swarm.particles.map((p) => p.room));
   select('#score').html(`${count} points · closest pair ${(closest / spacing).toFixed(2)} × even spacing`);
 }

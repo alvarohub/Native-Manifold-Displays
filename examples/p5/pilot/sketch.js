@@ -66,8 +66,6 @@ function draw() {
   directionalLight(200, 200, 200, -1, 1, -1);
   if (chase) followShip(min(deltaTime, 50) / 1000);
   else display.orbit();
-  display.draw();
-  display.drawRetainedSegments(grid, { stroke: '#34486a', strokeWidth: 0.004 });
   // the wake fades and thins with age: four draw calls, one per width
   const wake = [[], [], [], []];
   trail.forEach((t, k) => {
@@ -76,10 +74,14 @@ function draw() {
     const color = hsl(t.hue % 1, 0.9, 0.16 + 0.46 * age ** 0.8);
     wake[Math.min(3, Math.floor(4 * age))].push({ a: trail[k - 1].p, b: t.p, color });
   });
-  wake.forEach((segments, g) => display.drawSegments(segments, { strokeWidth: 0.016 + 0.01 * g }));
-  try {
-    display.imprint(arrow, { placement: ship, width: 0.34 });
-  } catch {} // an imprint can fail where the patch straddles a seam; skip that frame
+  // ink drawn in the overlay shows through the surface in x-ray (T)
+  display.draw({ overlay: () => {
+    display.drawRetainedSegments(grid, { stroke: '#34486a', strokeWidth: 0.004 });
+    wake.forEach((segments, g) => display.drawSegments(segments, { strokeWidth: 0.016 + 0.01 * g }));
+    try {
+      display.imprint(arrow, { placement: ship, width: 0.34 });
+    } catch {} // an imprint can fail where the patch straddles a seam; skip that frame
+  } });
 }
 
 // Chase camera: behind and above the ship, looking ahead. Eye, target and up are smoothed because the
