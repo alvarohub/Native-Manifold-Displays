@@ -67,6 +67,7 @@
     gaussianCurvatureAt: () => gaussianCurvatureAt,
     geodesicBetween: () => geodesicBetween,
     geodesicFilmstrip: () => geodesicFilmstrip,
+    geodesicSearch: () => geodesicSearch,
     glassKleinMesh: () => glassKleinMesh,
     gridRibbonPatch: () => gridRibbonPatch,
     holonomy: () => holonomy,
@@ -2256,6 +2257,85 @@
     }
     polyline.push(point(b.faceId, last), b);
     return { polyline, length: best, method: "edge-path" };
+  }
+  function newtonShot(surface, a, b, v, { iterations, tol, localR }) {
+    const shoot = (v2) => {
+      const length = len2(v2);
+      if (length < EPS) return null;
+      const r = trace(surface, a, scl2(v2, 1 / length), length);
+      if (r.events.some((e) => e.type === "stalled" || e.type === "boundary")) return null;
+      const local = logMap(surface, r.end, b, { R: localR });
+      return local && { v: v2, r, local, e: apply2(transpose2(r.M), local.vector) };
+    };
+    let cur = shoot(v);
+    for (let it = 0; cur && len2(cur.e) > tol && it < iterations; it++) {
+      const h = 1e-6 * Math.max(1, len2(cur.v));
+      const fx = shoot([cur.v[0] + h, cur.v[1]]);
+      const fy = shoot([cur.v[0], cur.v[1] + h]);
+      if (!fx || !fy) break;
+      const [j00, j10, j01, j11] = [(fx.e[0] - cur.e[0]) / h, (fx.e[1] - cur.e[1]) / h, (fy.e[0] - cur.e[0]) / h, (fy.e[1] - cur.e[1]) / h];
+      const det = j00 * j11 - j01 * j10;
+      if (Math.abs(det) < EPS) break;
+      const step = [-(j11 * cur.e[0] - j01 * cur.e[1]) / det, -(j00 * cur.e[1] - j10 * cur.e[0]) / det];
+      let next = null;
+      for (let damp = 1; damp > 1e-3 && !(next && len2(next.e) < len2(cur.e)); damp /= 2) {
+        next = shoot([cur.v[0] + damp * step[0], cur.v[1] + damp * step[1]]);
+      }
+      if (!next || len2(next.e) >= len2(cur.e)) break;
+      cur = next;
+    }
+    return cur;
+  }
+  function geodesicSearch(surface, a, b, { rays, iterations = 8, tol = 1e-6, accept } = {}) {
+    if (a.faceId === b.faceId) {
+      return { polyline: [a, b], length: Math.hypot(b.x - a.x, b.y - a.y), gap: 0, converged: true, candidates: 0, method: "geodesic-search" };
+    }
+    const near = 2 * Math.max(surface.meanFaceSize ?? (surface.meanFaceSize = surface.faces.reduce((sum, f) => sum + f.size, 0) / surface.faces.length), surface.faceById(b.faceId).size);
+    accept ?? (accept = near / 20);
+    const options = { iterations, tol, localR: near * 1.5 };
+    const seeds = [];
+    const bound = edgePath(surface, a, b)?.length;
+    rays ?? (rays = Math.min(256, Math.max(64, Math.ceil(2 * Math.PI * bound / near))));
+    const target = surface.to3D(b);
+    const minima = [];
+    for (let k = 0; bound && k < rays; k++) {
+      const dir = [Math.cos(2 * Math.PI * k / rays), Math.sin(2 * Math.PI * k / rays)];
+      minima[k] = [];
+      const points = trace(surface, a, dir, bound * 1.05).polyline.map((q) => surface.to3D(q));
+      const approach = [];
+      let s = 0;
+      for (let i = 1; i < points.length; i++) {
+        const seg = sub3(points[i], points[i - 1]);
+        const L = len3(seg);
+        const t = L > 0 ? Math.max(0, Math.min(1, dot3(sub3(target, points[i - 1]), seg) / (L * L))) : 0;
+        approach.push({ d: len3(sub3(add3(points[i - 1], scl3(seg, t)), target)), s: s + t * L });
+        s += L;
+      }
+      approach.forEach(({ d, s: s2 }, i) => {
+        if (d < near && d <= (approach[i - 1]?.d ?? Infinity) && d < (approach[i + 1]?.d ?? Infinity)) minima[k].push({ v: scl2(dir, s2), s: s2, d });
+      });
+    }
+    minima.forEach((list, k) => {
+      const twins = [...minima[(k + rays - 1) % rays] ?? [], ...minima[(k + 1) % rays] ?? []];
+      for (const m of list) if (!twins.some((o) => Math.abs(o.s - m.s) < near && o.d < m.d)) seeds.push(m.v);
+    });
+    const guess = logMap(surface, a, b);
+    const order = [...guess ? [scl2(guess.dir, guess.distance)] : [], ...seeds.sort((p, q) => len2(p) - len2(q))];
+    let best = null;
+    let tried = 0;
+    for (const v of order) {
+      if (best && len2(v) > best.length + near) break;
+      tried++;
+      const shot2 = newtonShot(surface, a, b, v, options);
+      const gap2 = shot2 ? shot2.local.distance : Infinity;
+      if (gap2 <= accept && (!best || shot2.r.length + gap2 < best.length)) best = { shot: shot2, gap: gap2, length: shot2.r.length + gap2 };
+    }
+    if (!best) return null;
+    const { shot, gap } = best;
+    const polyline = shot.r.polyline.slice(0, -1);
+    if (gap > tol) polyline.push(...trace(surface, shot.r.end, shot.local.dir, gap).polyline.slice(0, -1));
+    polyline.push(b);
+    return { polyline, length: best.length, gap, converged: gap <= tol, candidates: tried, method: "geodesic-search" };
   }
   function surfaceConnection(surface, a, b, opts = {}) {
     const shot = geodesicBetween(surface, a, b, opts);

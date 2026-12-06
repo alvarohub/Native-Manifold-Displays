@@ -13,5 +13,6 @@ First public release.
 - p5 addon: smooth crease-angle shading (`createManifoldCanvas(surface, { smooth: 35 })`), `kleinBottleSurface()`, smooth analytic `mobiusSurface()` (the spring-relaxed band is now `elasticMobiusSurface()`).
 - `kleinBottleSurface()` is the classic "glass bottle" Klein bottle (`glassKleinMesh`): one closed, one-sided sheet. The figure-8 immersion is still available as `figure8KleinSurface()`.
 - p5 addon: `await loadSurface(url)` fetches and imports an OBJ/STL; `faces: { xray: true }` blends every sheet of a translucent surface so hidden sheets and the ink on them show through.
+- Core: `geodesicSearch(surface, a, b)` finds a straight geodesic between two points by multi-direction shooting plus Newton refinement (where `geodesicBetween`'s single guess often misses on a torus or Klein bottle).
 - p5 addon accepts any p5 2.x (tested with 2.3.4) instead of exactly 2.3.4.
 - MIT license.

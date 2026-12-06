@@ -31,5 +31,5 @@ export {
 } from './curvature.js';
 export { VertexField, FaceField, vertexNeighbours } from './fields.js';
 export { raycast } from './raycast.js';
-export { edgePath, surfaceConnection } from './surfacePath.js';
+export { edgePath, geodesicSearch, surfaceConnection } from './surfacePath.js';
 export { Sequence, Band, SCALES, SCALE_NAMES, NOTE_NAMES } from './sequencer.js';

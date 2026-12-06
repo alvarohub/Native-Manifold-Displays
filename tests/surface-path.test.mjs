@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, importMesh, planeMesh, cubeMesh, geodesicBetween, edgePath, surfaceConnection } from '../src/core/index.js';
+import { Surface, importMesh, planeMesh, cubeMesh, torusMesh, geodesicBetween, geodesicSearch, edgePath, surfaceConnection } from '../src/core/index.js';
 import { ParticleSystem } from '../src/physics/index.js';
 
 function verifyPath(s, a, b, path) {
@@ -71,6 +71,22 @@ export const tests = {
     verifyPath(cube, cube.centroid(0), cube.centroid(0), edgePath(cube, cube.centroid(0), cube.centroid(0)));
   },
 
+  'surface paths: geodesicSearch finds geodesics where the single disk guess aims the wrong way'() {
+    const s = Surface.fromMesh(torusMesh(1.4, 0.55, 48, 24));
+    for (const [x, y] of [[10, 1500], [700, 2100], [200, 1900]]) {
+      const a = s.centroid(x), b = s.centroid(y);
+      assert(!geodesicBetween(s, a, b).converged, 'the single shot misses on this pair');
+      const path = geodesicSearch(s, a, b);
+      verifyPath(s, a, b, path);
+      assert(path.gap < 0.01, 'any closing hop past a vertex shadow is a small fraction of a face');
+      assert(path.length < edgePath(s, a, b).length, 'shorter than the mesh-edge route');
+      if (x !== 200) assert(path.converged && path.gap < 1e-6, 'a straight geodesic reaches b exactly');
+    }
+    const a = s.centroid(7);
+    const same = geodesicSearch(s, a, { faceId: 7, x: a.x + 0.01, y: a.y });
+    assert(same.converged && Math.abs(same.length - 0.01) < 1e-12, 'within one face the straight segment is the answer');
+  },
+
   'surface paths: disconnected surfaces return unreachable instead of growing disks indefinitely'() {
     const mesh = {
       positions: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [3, 0, 0], [4, 0, 0], [3, 1, 0]],
@@ -81,5 +97,6 @@ export const tests = {
     assert(s.logMap(a, b) === null, 'log map detects unreachable face');
     assert(edgePath(s, a, b) === null, 'no edge route');
     assert(surfaceConnection(s, a, b) === null, 'no fabricated success');
+    assert(geodesicSearch(s, a, b) === null, 'no geodesic across a gap');
   },
 };
