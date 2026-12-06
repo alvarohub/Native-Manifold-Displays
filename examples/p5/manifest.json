@@ -161,10 +161,27 @@
     {
       "slug": "particles",
       "group": "universes",
-      "title": "Swarm on a torus",
-      "blurb": "A swarm gliding with inertia along geodesics, pushing each other apart and swirling over the surface.",
-      "concept": "Particles that move along geodesics and feel forces measured over the surface.",
-      "keys": []
+      "title": "Spreading out",
+      "blurb": "Points that repel each other, with distance measured over the surface, settle into an even spacing on a ball, a cube, a torus or a Klein bottle. Colour shows each point's elbow room.",
+      "concept": "Repulsion alone spreads points evenly over any surface, with no grid or coordinates. The links between neighbours knit a net shaped by the surface.",
+      "keys": [
+        [
+          "space",
+          "next world"
+        ],
+        [
+          "↑ ↓",
+          "more / fewer points"
+        ],
+        [
+          "R",
+          "reshuffle"
+        ],
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
     },
     {
       "slug": "life",
