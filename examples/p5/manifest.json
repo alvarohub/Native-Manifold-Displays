@@ -168,7 +168,12 @@
       "title": "Text on a torus",
       "blurb": "Readable, upright text printed on the skin of a doughnut and gliding around it along a geodesic.",
       "concept": "A p5 text() poster bends round the tube as it travels.",
-      "keys": []
+      "keys": [
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
     },
     {
       "slug": "video-on-mobius",
@@ -180,6 +185,10 @@
         [
           "C",
           "webcam"
+        ],
+        [
+          "T",
+          "x-ray"
         ]
       ]
     },

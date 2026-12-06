@@ -2,7 +2,7 @@
 // Each poster is drawn once into a transparent p5.Graphics; display.imprint() unfolds it onto the
 // surface ('geodesic' mode keeps distances), so the letters bend with the tube instead of being projected.
 const phrases = ['hello,\nmanifold!', 'text on\na torus', 'straight\nahead!', 'p5 text()\nin 3D', 'keep\ngoing!'];
-let display;
+let display, xray = 0;
 const posters = [];
 
 function setup() {
@@ -33,18 +33,28 @@ function draw() {
   directionalLight(200, 200, 200, -1, 1, -1);
   directionalLight(70, 80, 100, 0, -1, -0.4); // fill light for the near side
   display.orbit();
-  display.draw({ edges: false });
 
   const dt = min(deltaTime, 50) / 1000;
-  for (const { picture, placement } of posters) {
+  for (const { placement } of posters) {
     try {
       placement.advance(0.4 * dt); // surface units per second, straight ahead
     } catch {
       placement.rotate(0.01); // landed exactly on a mesh vertex: nudge the heading
     }
-    // The patch must stay smaller than the tube (≈ half its circumference) to unfold as one sheet.
-    display.imprint(picture, { placement, width: 1.4, mode: 'geodesic' });
   }
+  // Imprinted in the overlay, so in x-ray (T) the posters on the far side of the tube show through.
+  // The patch must stay smaller than the tube (≈ half its circumference) to unfold as one sheet.
+  display.draw({
+    edges: false,
+    overlay: () => posters.forEach(({ picture, placement }) => display.imprint(picture, { placement, width: 1.4, mode: 'geodesic' })),
+  });
+}
+
+function keyPressed() {
+  if (key !== 't' && key !== 'T') return;
+  xray = (xray + 1) % 3;
+  display.setOptions({ faces: { xray: xray > 0, opacity: [1, 0.5, 0.25][xray], color: xray ? '#8fa9d0' : '#34465c' } });
+  return false;
 }
 
 function windowResized() {

@@ -1,8 +1,8 @@
 // Video on a Möbius band: a procedural test-pattern "feed" is a p5.Graphics, unfolded onto the band
 // and sliding along a geodesic of a paper (developable) band, so it loops forever without touching the rim.
 // The band has one side only: after one lap the feed comes back with the opposite handedness.
-// Press 'c' to swap in your webcam (asked only then), press again to go back to the pattern.
-let display, placement, startHand, feed, cam;
+// Press 'c' to swap in your webcam (asked only then), press again to go back to the pattern; 't' for x-ray.
+let display, placement, startHand, feed, cam, xray = 0;
 let source = 'test pattern';
 const eye = [2.9, -1.2, 1.7];
 
@@ -35,16 +35,21 @@ function draw() {
   directionalLight(200, 200, 200, -1, 1, -1);
   directionalLight(70, 80, 100, 0, -0.5, -1);
   display.orbit();
-  display.draw({ edges: false });
 
   if (cam?.readyState >= 2) feed.drawingContext.drawImage(cam, 0, -60, 640, 480);
   else drawTestPattern(feed);
   placement.advance((0.35 * min(deltaTime, 50)) / 1000);
-  display.imprint(feed, { placement, width: 1.4, mode: 'geodesic' });
+  // imprinted in the overlay, so x-ray (T) shows the feed even where the band turns away from you
+  display.draw({ edges: false, overlay: () => display.imprint(feed, { placement, width: 1.4, mode: 'geodesic' }) });
   document.getElementById('info').textContent = `${source} · ${placement.hand === startHand ? 'original orientation' : 'mirrored'}`;
 }
 
 async function keyPressed() {
+  if (key === 't' || key === 'T') {
+    xray = (xray + 1) % 3;
+    display.setOptions({ faces: { xray: xray > 0, opacity: [1, 0.5, 0.25][xray], color: xray ? '#8fa9d0' : '#34465c' } });
+    return;
+  }
   if (key !== 'c' && key !== 'C') return;
   if (cam) {
     cam.srcObject?.getTracks().forEach((track) => track.stop());
