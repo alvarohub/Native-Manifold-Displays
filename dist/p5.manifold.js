@@ -4899,7 +4899,6 @@
             }
             this._drawOverlays(showEdges, showVertices, overlay);
           } else if (fSet.xray) {
-            this._drawOverlays(showEdges, showVertices, overlay);
             const offset = gl.isEnabled(gl.POLYGON_OFFSET_FILL);
             const factor = gl.getParameter(gl.POLYGON_OFFSET_FACTOR), units = gl.getParameter(gl.POLYGON_OFFSET_UNITS);
             const prevDepthFunc = gl.getParameter(gl.DEPTH_FUNC);
@@ -4907,15 +4906,17 @@
             const cull = gl.isEnabled(gl.CULL_FACE), cullSide = gl.getParameter(gl.CULL_FACE_MODE);
             const renderer = p._renderer;
             const origApplyBlend = renderer?._applyColorBlend;
+            let desiredDepthMask = false;
             if (renderer && origApplyBlend) {
               renderer._applyColorBlend = function(...args) {
                 const res = origApplyBlend.apply(this, args);
-                gl.depthMask(false);
+                gl.depthMask(desiredDepthMask);
                 return res;
               };
             }
             try {
               gl.depthMask(false);
+              this._drawOverlays(showEdges, showVertices, overlay);
               gl.depthFunc(gl.LEQUAL);
               gl.enable(gl.POLYGON_OFFSET_FILL);
               gl.polygonOffset(1, 2);
@@ -4926,10 +4927,23 @@
                 gl.cullFace(side);
                 p.model(faceGeom);
               }
+              if (!cull) gl.disable(gl.CULL_FACE);
+              gl.cullFace(cullSide);
+              desiredDepthMask = true;
+              gl.depthMask(true);
+              gl.depthFunc(gl.LESS);
+              gl.colorMask(false, false, false, false);
+              p.model(faceGeom);
+              gl.colorMask(true, true, true, true);
+              gl.polygonOffset(factor, units);
+              if (!offset) gl.disable(gl.POLYGON_OFFSET_FILL);
+              gl.depthFunc(gl.LEQUAL);
+              this._drawOverlays(showEdges, showVertices, overlay);
             } finally {
               if (!cull) gl.disable(gl.CULL_FACE);
               gl.cullFace(cullSide);
               if (renderer && origApplyBlend) renderer._applyColorBlend = origApplyBlend;
+              gl.colorMask(true, true, true, true);
               gl.depthMask(prevDepthMask);
               gl.depthFunc(prevDepthFunc);
               gl.polygonOffset(factor, units);

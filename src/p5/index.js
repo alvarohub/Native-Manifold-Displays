@@ -1051,9 +1051,12 @@ export function manifoldAddon(p5, fn, lifecycles) {
           }
           this._drawOverlays(showEdges, showVertices, overlay);
         } else if (fSet.xray) {
-          // X-ray: overlays first with ordinary depth, then every sheet of the support is blended on top
-          // without writing depth, so hidden sheets (and the ink on them) show through each nearer layer.
-          this._drawOverlays(showEdges, showVertices, overlay);
+          // X-ray: every sheet of the support is blended (no depth writes), so hidden sheets and the ink on
+          // them show through each nearer layer; then the ink on the nearest sheet is redrawn untinted.
+          // 1. Overlays, no depth writes (they all sit under the sheets)
+          // 2. All sheets, back-facing triangles first (depthFunc LEQUAL, depthMask false)
+          // 3. Nearest-sheet depth pre-pass (colorMask false, depthMask true, depthFunc LESS)
+          // 4. Overlays on or in front of the nearest sheet (depthFunc LEQUAL)
           const offset = gl.isEnabled(gl.POLYGON_OFFSET_FILL);
           const factor = gl.getParameter(gl.POLYGON_OFFSET_FACTOR), units = gl.getParameter(gl.POLYGON_OFFSET_UNITS);
           const prevDepthFunc = gl.getParameter(gl.DEPTH_FUNC);
@@ -1061,30 +1064,48 @@ export function manifoldAddon(p5, fn, lifecycles) {
           const cull = gl.isEnabled(gl.CULL_FACE), cullSide = gl.getParameter(gl.CULL_FACE_MODE);
           const renderer = p._renderer;
           const origApplyBlend = renderer?._applyColorBlend;
+          let desiredDepthMask = false;
           if (renderer && origApplyBlend) {
             renderer._applyColorBlend = function (...args) {
               const res = origApplyBlend.apply(this, args);
-              gl.depthMask(false);
+              gl.depthMask(desiredDepthMask);
               return res;
             };
           }
           try {
+            // p5 re-enables depth writes whenever its blend state toggles; the hook keeps them off.
             gl.depthMask(false);
+            this._drawOverlays(showEdges, showVertices, overlay);
+
             gl.depthFunc(gl.LEQUAL);
             gl.enable(gl.POLYGON_OFFSET_FILL);
             gl.polygonOffset(1, 2);
             p.noStroke();
             p.fill(255);
-            // Back-facing triangles first, then front-facing ones: far sheets mostly blend before near ones.
             gl.enable(gl.CULL_FACE);
             for (const side of [gl.FRONT, gl.BACK]) {
               gl.cullFace(side);
               p.model(faceGeom);
             }
+            if (!cull) gl.disable(gl.CULL_FACE);
+            gl.cullFace(cullSide);
+
+            desiredDepthMask = true;
+            gl.depthMask(true);
+            gl.depthFunc(gl.LESS);
+            gl.colorMask(false, false, false, false);
+            p.model(faceGeom);
+
+            gl.colorMask(true, true, true, true);
+            gl.polygonOffset(factor, units);
+            if (!offset) gl.disable(gl.POLYGON_OFFSET_FILL);
+            gl.depthFunc(gl.LEQUAL);
+            this._drawOverlays(showEdges, showVertices, overlay);
           } finally {
             if (!cull) gl.disable(gl.CULL_FACE);
             gl.cullFace(cullSide);
             if (renderer && origApplyBlend) renderer._applyColorBlend = origApplyBlend;
+            gl.colorMask(true, true, true, true);
             gl.depthMask(prevDepthMask);
             gl.depthFunc(prevDepthFunc);
             gl.polygonOffset(factor, units);
