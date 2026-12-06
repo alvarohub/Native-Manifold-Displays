@@ -1,8 +1,9 @@
 // Geodesic pilot: a ship cruises over a torus along straight lines (geodesics) and paints a rainbow wake.
 // Left/right turn the ship, up/down change its speed. A straight line on a torus keeps winding around the
-// tube and the ring, so even without steering the wake weaves a changing pattern.
+// tube and the ring, so even without steering the wake weaves a changing pattern. V rides along: the camera
+// sits behind the ship with the surface normal as "up", so the torus becomes the ground of a curved world.
 const MAX_TRAIL = 720, SPACING = 0.05; // wake length (points) and distance between points
-let display, surface, ship, arrow, grid, speed = 1.3, travelled = 0;
+let display, surface, ship, arrow, grid, speed = 1.3, travelled = 0, chase = null, xray = 0;
 const trail = [];
 
 function hsl(h, s, l) {
@@ -63,7 +64,8 @@ function draw() {
   background(15);
   ambientLight(110);
   directionalLight(200, 200, 200, -1, 1, -1);
-  display.orbit();
+  if (chase) followShip(min(deltaTime, 50) / 1000);
+  else display.orbit();
   display.draw();
   display.drawRetainedSegments(grid, { stroke: '#34486a', strokeWidth: 0.004 });
   // the wake fades and thins with age: four draw calls, one per width
@@ -78,6 +80,37 @@ function draw() {
   try {
     display.imprint(arrow, { placement: ship, width: 0.34 });
   } catch {} // an imprint can fail where the patch straddles a seam; skip that frame
+}
+
+// Chase camera: behind and above the ship, looking ahead. Eye, target and up are smoothed because the
+// mesh is made of flat faces and the normal jumps a little at every edge.
+function followShip(dt) {
+  const { anchor, heading } = ship.frame, f = surface.faceById(anchor.faceId), p = surface.to3D(anchor);
+  const ahead = f.u.map((u, k) => u * heading[0] + f.v[k] * heading[1]);
+  const len = Math.hypot(...ahead);
+  const goal = [
+    p.map((v, k) => v - (0.6 * ahead[k]) / len + 0.5 * f.n[k]), // eye
+    p.map((v, k) => v + (0.45 * ahead[k]) / len), // look-at
+    f.n, // up
+  ];
+  const k = Math.min(1, 5 * dt);
+  chase = chase.length ? chase.map((v, i) => v.map((c, j) => c + (goal[i][j] - c) * k)) : goal;
+  // p5's camera "up" names the direction that ends up pointing DOWN on screen, hence the minus sign
+  camera(...chase[0], ...chase[1], ...chase[2].map((c) => -c));
+}
+
+function keyPressed() {
+  if (key === 'v' || key === 'V') {
+    chase = chase ? null : [];
+    if (!chase) {
+      camera(0.8, -3.0, 2.8, 0, 0, 0, 0, 1, 0);
+      display.fitView();
+    }
+  } else if (key === 't' || key === 'T') {
+    xray = (xray + 1) % 3;
+    display.setOptions({ faces: { xray: xray > 0, opacity: [1, 0.5, 0.25][xray], color: xray ? '#5f7aa3' : '#1e2b40' } });
+  } else return;
+  return false;
 }
 
 function windowResized() {

@@ -191,7 +191,7 @@
       "slug": "pilot",
       "group": "play",
       "title": "Geodesic pilot",
-      "blurb": "Steer a little ship across the surface; going straight means following a geodesic, and it leaves a glowing trail.",
+      "blurb": "Steer a little ship across a torus; going straight means following a geodesic. Press V to ride behind it, with the surface as the ground under you.",
       "concept": "Steering on a surface: turn, then go straight along a geodesic.",
       "keys": [
         [
@@ -201,6 +201,14 @@
         [
           "↑ ↓",
           "speed"
+        ],
+        [
+          "V",
+          "ride along"
+        ],
+        [
+          "T",
+          "x-ray"
         ]
       ]
     }
