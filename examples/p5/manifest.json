@@ -175,6 +175,31 @@
       "keys": []
     },
     {
+      "slug": "sand",
+      "group": "universes",
+      "title": "Sand in a curved world",
+      "blurb": "Grains that live in the surface feel only the slope of gravity, push their neighbours apart and pour into the lowest valleys of a ball, a torus, a cube or a Klein bottle. Turn the world and the sand flows round to its new bottom.",
+      "concept": "Forces on a manifold: gravity projected onto the surface, collisions measured along it.",
+      "keys": [
+        [
+          "drag",
+          "turn the world"
+        ],
+        [
+          "space",
+          "next world"
+        ],
+        [
+          "R",
+          "refill"
+        ],
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
+    },
+    {
       "slug": "sequencer",
       "group": "play",
       "title": "Geodesic step sequencer",

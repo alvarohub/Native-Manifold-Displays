@@ -61,7 +61,8 @@
     node.querySelector('p').textContent = ex.blurb;
     node.querySelector('.concept span').textContent = ex.concept;
     const meta = node.querySelector('.meta');
-    for (const [key, action] of [['drag', 'orbit'], ...(ex.keys ?? [])]) {
+    const keys = ex.keys ?? [];
+    for (const [key, action] of keys.some(([k]) => k === 'drag') ? keys : [['drag', 'orbit'], ...keys]) {
       const item = document.createElement('span');
       const kbd = document.createElement('kbd');
       kbd.textContent = key;
