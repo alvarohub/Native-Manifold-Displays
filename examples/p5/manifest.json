@@ -233,10 +233,27 @@
     {
       "slug": "life",
       "group": "universes",
-      "title": "Life on a bagel",
-      "blurb": "Conway's cellular automaton running on the quads of a mesh, where gliders wrap around the handle of a torus.",
-      "concept": "A cellular automaton whose grid is the mesh itself, with no edges.",
-      "keys": []
+      "title": "Life in closed worlds",
+      "blurb": "Conway's Game of Life where every cell is a quad of the mesh: on a torus, a Klein bottle and a Möbius band. Gliders never meet an edge; on the one-sided worlds they come back mirrored. Click to drop a glider.",
+      "concept": "A cellular automaton whose grid is the mesh itself: the neighbours come from shared vertices, so the way the world closes up is never coded.",
+      "keys": [
+        [
+          "Click",
+          "drop a glider"
+        ],
+        [
+          "Space",
+          "next world"
+        ],
+        [
+          "R",
+          "reseed"
+        ],
+        [
+          "T",
+          "x-ray"
+        ]
+      ]
     },
     {
       "slug": "sand",

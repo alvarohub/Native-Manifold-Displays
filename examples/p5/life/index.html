@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Life on a bagel · p5.manifold</title>
+    <title>Life in closed worlds · p5.manifold</title>
     <link rel="stylesheet" href="../shared/example.css">
     <script src="../../../vendor/p5/p5.min.js"></script>
     <script src="../../../dist/p5.manifold.min.js"></script>
   </head>
   <body>
-    <div class="caption"><b>Life on a bagel</b> <span>Conway's Game of Life where every cell is a quad of a torus mesh: gliders leave one side and re-enter on the other · colour = age · drag to orbit</span></div>
+    <div class="caption"><b>Life on a <span id="name">torus</span></b> <span>Conway's Game of Life where every cell is a quad of the mesh: no edges, the grid just closes up · generation <span id="gen">0</span> · click: drop a glider · space: next world · R: reseed · T: x-ray · drag to orbit</span></div>
     <script src="sketch.js"></script>
   </body>
 </html>
