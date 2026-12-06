@@ -53,9 +53,9 @@
     {
       "slug": "paint",
       "group": "basics",
-      "title": "Paint on a Klein bottle",
-      "blurb": "Hold shift and drag to paint strokes that stick to the surface.",
-      "concept": "Picking: the mouse ray finds a point on the surface, and strokes are stored in surface coordinates.",
+      "title": "Paint on a surface",
+      "blurb": "Hold shift and drag to paint strokes that stick to a Klein bottle, a 3D-printable Klein bottle loaded from an STL file, or a torus.",
+      "concept": "Picking: the mouse ray finds the point under the cursor on any mesh, generated or imported.",
       "keys": [
         [
           "shift + drag",
@@ -64,6 +64,14 @@
         [
           "C",
           "clear"
+        ],
+        [
+          "Space",
+          "next surface"
+        ],
+        [
+          "T",
+          "x-ray"
         ]
       ]
     },

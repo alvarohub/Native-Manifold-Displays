@@ -1,8 +1,15 @@
 // Paint on a Klein bottle: hold SHIFT and drag to paint; a plain drag orbits the view; C clears.
 // Every frame display.pick() ray-casts the pointer onto the surface. Consecutive hits are joined into thick
 // segments lying a hair above it, with a hue that keeps cycling along the stroke.
+// Picking works on any mesh: space swaps in a 3D-printable Klein bottle loaded from an STL file, then a torus.
 const MAX_SEGMENTS = 10000, LIFT = 0.012, MIN_STEP = 0.02;
-let display, surface, last = null, hue = 0;
+const WORLDS = [
+  ['Klein bottle', () => kleinBottleSurface()],
+  ['Klein bottle from an STL file', async () => (await loadSurface('../../../assets/models/Klein_Bottle.stl')).surface],
+  ['torus', () => torusSurface(1.3, 0.55)],
+];
+const cache = [];
+let display, surface, last = null, hue = 0, world = 0, xray = 0;
 const segments = [];
 
 function hsl(h, s, l) {
@@ -11,13 +18,23 @@ function hsl(h, s, l) {
   return [f(0), f(8), f(4)];
 }
 
-function setup() {
+async function setup() {
   createCanvas(windowWidth, windowHeight, WEBGL);
   camera(0.8, -3.0, 2.8, 0, 0, 0, 0, 1, 0);
-  surface = kleinBottleSurface();
-  display = createManifoldCanvas(surface, { style: { faces: { color: '#3d5a85' }, edges: { visible: false } } });
+  display = createManifoldCanvas(torusSurface(), { style: { faces: { color: '#3d5a85' }, edges: { visible: false } } });
+  await show(0);
+}
+
+async function show(i) {
+  world = i % WORLDS.length;
+  select('#name').html(`${WORLDS[world][0]} (loading…)`);
+  cache[world] ??= await WORLDS[world][1]();
+  surface = cache[world];
+  display.setSurface(surface);
   display.fitView();
-  // a few strokes to start with, "painted" by picking along curves drawn on the screen around the bottle's hole
+  segments.length = 0;
+  select('#name').html(WORLDS[world][0]);
+  // a few strokes to start with, "painted" by picking along curves drawn on the screen around the middle
   const cx = width * 0.51, cy = height * 0.48, H = min(width, height);
   const spiral = (turns, phase, from, to) => Array.from({ length: 400 }, (_, i) => {
     const t = i / 399, a = H * (from + (to - from) * t), angle = phase + turns * TWO_PI * t;
@@ -55,20 +72,30 @@ function draw() {
   directionalLight(70, 80, 100, 0, -0.5, -1); // fill light from the viewer's side
   const brush = keyIsDown(SHIFT);
   if (!brush) display.orbit(); // while SHIFT is held the drag paints instead of orbiting
-  display.draw();
-  display.drawSegments(segments, { strokeWidth: 0.03 });
-  if (!brush) return void (last = null);
-  const cursor = display.pick(mouseX, mouseY);
-  if (mouseIsPressed) {
-    // pick along the pointer's path since the last frame so fast strokes stay continuous
-    const steps = max(1, ceil(dist(pmouseX, pmouseY, mouseX, mouseY) / 5));
-    for (let i = 1; i <= steps; i++) addPoint(display.pick(lerp(pmouseX, mouseX, i / steps), lerp(pmouseY, mouseY, i / steps)));
+  let cursor = null;
+  if (brush) {
+    cursor = display.pick(mouseX, mouseY);
+    if (mouseIsPressed) {
+      // pick along the pointer's path since the last frame so fast strokes stay continuous
+      const steps = max(1, ceil(dist(pmouseX, pmouseY, mouseX, mouseY) / 5));
+      for (let i = 1; i <= steps; i++) addPoint(display.pick(lerp(pmouseX, mouseX, i / steps), lerp(pmouseY, mouseY, i / steps)));
+    } else last = null;
   } else last = null;
-  if (cursor) display.drawMarkers([{ position: cursor.point, color: hsl(hue % 1, 0.85, 0.7) }], { radius: 0.04 });
+  // drawn in the overlay, so x-ray (T) shows the strokes on the far side and inside
+  display.draw({ overlay: () => {
+    display.drawSegments(segments, { strokeWidth: 0.03 });
+    if (cursor) display.drawMarkers([{ position: cursor.point, color: hsl(hue % 1, 0.85, 0.7) }], { radius: 0.04 });
+  } });
 }
 
 function keyPressed() {
   if (key === 'c' || key === 'C') segments.length = 0;
+  else if (key === ' ') show(world + 1);
+  else if (key === 't' || key === 'T') {
+    xray = (xray + 1) % 3;
+    display.setOptions({ faces: { xray: xray > 0, opacity: [1, 0.5, 0.25][xray], color: xray ? '#8fa9d0' : '#3d5a85' } });
+  } else return;
+  return false;
 }
 
 function windowResized() {
