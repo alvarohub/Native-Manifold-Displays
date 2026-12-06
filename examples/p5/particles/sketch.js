@@ -40,13 +40,10 @@ function scatter() {
 
 // Linear repulsion within 1.6 spacings; also records neighbour pairs (closer than 1.3 spacings) for drawing.
 function repel(sys) {
-  const R = 1.6 * spacing, at = new Map(sys.particles.map((p) => [p, surface.to3D(p)]));
+  const R = 1.6 * spacing;
   links = [];
   for (const p of sys.particles) p.room = R;
   sys.forEachNeighbour(R, (p, q, v, d) => {
-    // A path over the surface can't be shorter than the straight line between its ends: skip such pairs
-    // (on saddle-shaped regions the flat unfolding behind forEachNeighbour can fold back onto itself).
-    if (dist(...at.get(p), ...at.get(q)) > d * 1.02 + 1e-6) return;
     const f = (8 * (1 - d / R)) / max(d, 1e-3);
     p.fx -= f * v[0];
     p.fy -= f * v[1];

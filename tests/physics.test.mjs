@@ -1,5 +1,5 @@
 import { assert, near, nearVec } from './assert.mjs';
-import { Surface, cubeMesh, icosphereMesh } from '../src/core/index.js';
+import { Surface, cubeMesh, icosphereMesh, torusMesh } from '../src/core/index.js';
 import { ParticleSystem, pairForce, springForce, uniformField } from '../src/physics/index.js';
 import { sub3, len3, norm3, dot3 } from '../src/core/vec.js';
 
@@ -115,5 +115,43 @@ export const tests = {
     }
     assert(worst < 0.05, `particles should sit on the corners, worst distance ${worst.toFixed(3)}`);
     assert(minPairDistance3(cs) > 1.9, 'no two particles share a corner');
+  },
+
+  'neighbours on a torus are real surface neighbours (the unfolded disk must not curl back on the saddle)'() {
+    const s = Surface.fromMesh(torusMesh(1.3, 0.6, 40, 18));
+    const sys = new ParticleSystem(s, { seed: 7 });
+    sys.addRandom(150);
+    let pairs = 0;
+    let phantoms = 0;
+    sys.forEachNeighbour(0.8, (p, q, v, d) => {
+      pairs++;
+      if (d < 1e-9) return;
+      // walking straight from p in the reported direction for the reported distance must arrive near q
+      const end = s.trace(p, [v[0] / d, v[1] / d], d).end;
+      if (len3(sub3(s.to3D(end), s.to3D(q))) > 0.3 * Math.max(d, 0.05)) phantoms++;
+    });
+    assert(pairs > 1000, `enough pairs to test (${pairs})`);
+    assert(phantoms === 0, `${phantoms} of ${pairs} reported neighbours are not that close along the surface`);
+  },
+
+  'neighbours on a ball: every pair well inside the radius is found'() {
+    const s = Surface.fromMesh(icosphereMesh(3, 1.2));
+    const sys = new ParticleSystem(s, { seed: 7 });
+    sys.addRandom(150);
+    const R = 0.8;
+    const found = new Set();
+    sys.forEachNeighbour(R, (p, q) => found.add(`${p.id}:${q.id}`));
+    const dirs = sys.particles.map((p) => norm3(s.to3D(p)));
+    let close = 0;
+    let missing = 0;
+    dirs.forEach((a, i) =>
+      dirs.forEach((b, j) => {
+        if (i === j || 1.2 * Math.acos(Math.min(1, dot3(a, b))) >= 0.9 * R) return; // great-circle distance
+        close++;
+        if (!found.has(`${i}:${j}`)) missing++;
+      }),
+    );
+    assert(close > 1000, `enough close pairs (${close})`);
+    assert(missing <= 0.01 * close, `${missing} of ${close} close pairs were not reported`);
   },
 };

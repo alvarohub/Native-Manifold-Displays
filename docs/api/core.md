@@ -36,7 +36,7 @@ A `Surface` is a triangle mesh wrapped as an atlas of charts. Every face is a fl
 | `firstExit`, `surface.stepHead(head, dt, opts)` | Single-step helpers for interactive walkers |
 | `vertexFan`, `holonomy`, `coneContinuation` | Behaviour at cone points: fan of faces, angle defect, and the continuation rule |
 | `transportAlong(surface, crossings, vec)` | Parallel-transport a vector along a trace |
-| `GeodesicDisk`, `develop(surface, faceId, R)` | Unfold a disk of radius `R` around a face into the plane |
+| `GeodesicDisk`, `develop(surface, faceId, R, { straight })` | Unfold a disk of radius `R` around a face into the plane. `straight: true` keeps only faces reached by straight rays from the centre, so plane distances are surface distances even on saddle regions (used by particle neighbour search) |
 | `logMap(surface, a, b)`, `distance(surface, a, b)`, `geodesicBetween(surface, a, b)` | Local distance, direction and path estimates, not an exact global metric. Check `converged` on a shooting result. |
 | `geodesicSearch(surface, a, b, { rays })` | Shoots straight geodesics from `a` in many directions and refines the nearest hits on `b` by Newton steps. Returns the shortest one found, `{ polyline, length, gap, converged, candidates }`, or `null`. Not a certified global shortest path: on a mesh the shortest path may bend round a saddle vertex. |
 | `shortestPath(surface, a, b)` | Reserved for an exact global solver. Currently throws `ERR_NOT_IMPLEMENTED`; see [Geodesic motion](../background/GEODESIC_MOTION.md). |

@@ -1268,19 +1268,21 @@
     return v;
   }
   var GeodesicDisk = class {
-    constructor(surface, faceId, R) {
+    constructor(surface, faceId, R, { straight = false } = {}) {
       this.surface = surface;
       this.faceId = faceId;
       this.R = R;
+      this.straight = straight;
       this.maps = /* @__PURE__ */ new Map();
       this.order = [];
       this.build();
     }
     build() {
-      const { surface, faceId, R } = this;
+      const { surface, faceId, R, straight } = this;
+      const halfFace = straight ? 0.5 * (surface.maxFaceSize ?? (surface.maxFaceSize = Math.max(...surface.faces.map((f) => f.size)))) : 0;
       const c = surface.centroid(faceId);
       const centre = [c.x, c.y];
-      const root = { faceId, map: { M: I2(), t: scl2(centre, -1) } };
+      const root = { faceId, map: { M: I2(), t: scl2(centre, -1) }, wedge: null };
       const heap = [{ ...root, dist: 0 }];
       const push2 = (item) => {
         heap.push(item);
@@ -1318,15 +1320,18 @@
         this.maps.set(cur.faceId, cur.map);
         this.order.push(cur.faceId);
         const face = surface.faceById(cur.faceId);
-        face.edges.forEach((g) => {
+        const V = straight ? face.verts2.map((v) => applyRigid(cur.map, v)) : null;
+        face.edges.forEach((g, i) => {
           if (!g || this.maps.has(g.toFaceId)) return;
+          const wedge = straight ? rayWedge(V, i, cur.wedge, halfFace + 0.2 * cur.dist) : null;
+          if (straight && !wedge) return;
           const map = composeRigid(cur.map, invertRigid(g));
           const dist2 = polygonDistance(surface.faceById(g.toFaceId).verts2.map((v) => applyRigid(map, v)));
           if (dist2 > R) return;
           const prev = best.get(g.toFaceId);
           if (prev !== void 0 && prev <= dist2) return;
           best.set(g.toFaceId, dist2);
-          push2({ faceId: g.toFaceId, map, dist: dist2 });
+          push2({ faceId: g.toFaceId, map, dist: dist2, wedge });
         });
       }
     }
@@ -1358,13 +1363,31 @@
     }
     return inside ? 0 : best;
   }
-  function develop(surface, faceId, R) {
+  function rayWedge(V, i, wedge, slack) {
+    const a = V[i];
+    const b = V[(i + 1) % V.length];
+    const e = sub2(b, a);
+    if (wedge) {
+      const centroid = scl2(V.reduce(add2, [0, 0]), 1 / V.length);
+      if (cross2(e, scl2(a, -1)) * cross2(e, sub2(centroid, a)) < 0) return null;
+    }
+    const [p0, p1] = cross2(a, b) < 0 ? [b, a] : [a, b];
+    const ext = scl2(sub2(p1, p0), slack / len2(e));
+    const p = sub2(p0, ext);
+    const q = add2(p1, ext);
+    if (!wedge) return [p, q];
+    const inArc = (x, [r, l]) => cross2(r, x) >= 0 && cross2(x, l) >= 0;
+    const right = inArc(p, wedge) ? p : inArc(wedge[0], [p, q]) ? wedge[0] : null;
+    const left = inArc(q, wedge) ? q : inArc(wedge[1], [p, q]) ? wedge[1] : null;
+    return right && left && cross2(right, left) > 0 ? [right, left] : null;
+  }
+  function develop(surface, faceId, R, { straight = false } = {}) {
     surface._disks ?? (surface._disks = /* @__PURE__ */ new Map());
     surface._diskEntries ?? (surface._diskEntries = 0);
-    const key = `${faceId}:${R}`;
+    const key = `${faceId}:${R}${straight ? ":straight" : ""}`;
     let disk = surface._disks.get(key);
     if (!disk) {
-      disk = new GeodesicDisk(surface, faceId, R);
+      disk = new GeodesicDisk(surface, faceId, R, { straight });
       const cap = surface.maxDisks ?? 2048;
       const maxEntries = surface.maxDiskEntries ?? 12e4;
       while (surface._disks.size > 0 && (surface._disks.size >= cap || surface._diskEntries + disk.order.length > maxEntries)) {
@@ -1946,8 +1969,8 @@
     coneContinuation(faceId, corner, dir) {
       return coneContinuation(this, faceId, corner, dir);
     }
-    develop(faceId, R) {
-      return develop(this, faceId, R);
+    develop(faceId, R, opts) {
+      return develop(this, faceId, R, opts);
     }
     logMap(a, b, opts) {
       return logMap(this, a, b, opts);
@@ -3193,7 +3216,9 @@
       return e;
     }
     // For every particle, neighbours within geodesic radius R with the separation vector in the
-    // particle's chart frame: callback(p, q, vec, dist). Uses the geodesic disk around p's face.
+    // particle's chart frame: callback(p, q, vec, dist). Uses the geodesic disk around p's face, keeping only
+    // faces reached by straight rays (develop's `straight` option), so a disk that curls back on a saddle
+    // cannot report far-away particles as close.
     forEachNeighbour(R, callback) {
       const buckets = this.buckets ?? this.bucketByFace();
       const S = this.surface;
@@ -3205,7 +3230,7 @@
         let disk = dense ? p._disk : null;
         let pp = disk && disk.R === diskR ? disk.toPlane(p) : null;
         if (!pp || Math.hypot(pp[0], pp[1]) > 0.18) {
-          disk = S.develop(p.faceId, diskR);
+          disk = S.develop(p.faceId, diskR, { straight: true });
           if (dense) p._disk = disk;
           pp = disk.toPlane(p);
         }

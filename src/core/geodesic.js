@@ -250,21 +250,28 @@ export function transportAlong(surface, crossings, vec) {
 // maps: faceId -> rigid {M, t} taking that face's chart coordinates into the disk plane. Faces are
 // visited by an unfolded-distance priority heuristic; each face keeps only its first unfolding.
 // This is not an exact shortest-path map: curvature/cut loci can require multiple copies of a face.
+// On saddle-shaped regions a chain of unfolded faces can curl back towards the centre, so a face that is far
+// away along the surface lands close to it in the plane. { straight: true } keeps only faces reached by
+// straight rays from the centre through their own chain of faces: use it whenever plane distances must be
+// surface distances. Each edge is widened by half a face plus a fifth of its distance from the centre, so
+// rays that pass on the other side of a cone vertex (whose face was already unfolded from that side) still count.
 export class GeodesicDisk {
-  constructor(surface, faceId, R) {
+  constructor(surface, faceId, R, { straight = false } = {}) {
     this.surface = surface;
     this.faceId = faceId;
     this.R = R;
+    this.straight = straight;
     this.maps = new Map();
     this.order = [];
     this.build();
   }
 
   build() {
-    const { surface, faceId, R } = this;
+    const { surface, faceId, R, straight } = this;
+    const halfFace = straight ? 0.5 * (surface.maxFaceSize ??= Math.max(...surface.faces.map((f) => f.size))) : 0;
     const c = surface.centroid(faceId);
     const centre = [c.x, c.y];
-    const root = { faceId, map: { M: I2(), t: scl2(centre, -1) } };
+    const root = { faceId, map: { M: I2(), t: scl2(centre, -1) }, wedge: null };
     const heap = [{ ...root, dist: 0 }];
     const push = (item) => {
       heap.push(item);
@@ -302,15 +309,18 @@ export class GeodesicDisk {
       this.maps.set(cur.faceId, cur.map);
       this.order.push(cur.faceId);
       const face = surface.faceById(cur.faceId);
-      face.edges.forEach((g) => {
+      const V = straight ? face.verts2.map((v) => applyRigid(cur.map, v)) : null;
+      face.edges.forEach((g, i) => {
         if (!g || this.maps.has(g.toFaceId)) return;
+        const wedge = straight ? rayWedge(V, i, cur.wedge, halfFace + 0.2 * cur.dist) : null;
+        if (straight && !wedge) return;
         const map = composeRigid(cur.map, invertRigid(g));
         const dist = polygonDistance(surface.faceById(g.toFaceId).verts2.map((v) => applyRigid(map, v)));
         if (dist > R) return;
         const prev = best.get(g.toFaceId);
         if (prev !== undefined && prev <= dist) return;
         best.set(g.toFaceId, dist);
-        push({ faceId: g.toFaceId, map, dist });
+        push({ faceId: g.toFaceId, map, dist, wedge });
       });
     }
   }
@@ -348,13 +358,36 @@ function polygonDistance(verts) {
   return inside ? 0 : best;
 }
 
-export function develop(surface, faceId, R) {
+// Rays from the origin that leave the unfolded convex face V outward through its edge i, restricted to `wedge`
+// (null at the root face, where every direction is allowed). The edge is lengthened by `slack` at both ends.
+// Wedges are [right, left] boundary directions, counter-clockwise and less than π apart; null if empty.
+function rayWedge(V, i, wedge, slack) {
+  const a = V[i];
+  const b = V[(i + 1) % V.length];
+  const e = sub2(b, a);
+  if (wedge) {
+    // a straight ray crosses each face away from the origin: the origin is on the face's side of the exit edge
+    const centroid = scl2(V.reduce(add2, [0, 0]), 1 / V.length);
+    if (cross2(e, scl2(a, -1)) * cross2(e, sub2(centroid, a)) < 0) return null;
+  }
+  const [p0, p1] = cross2(a, b) < 0 ? [b, a] : [a, b];
+  const ext = scl2(sub2(p1, p0), slack / len2(e));
+  const p = sub2(p0, ext);
+  const q = add2(p1, ext);
+  if (!wedge) return [p, q];
+  const inArc = (x, [r, l]) => cross2(r, x) >= 0 && cross2(x, l) >= 0;
+  const right = inArc(p, wedge) ? p : inArc(wedge[0], [p, q]) ? wedge[0] : null;
+  const left = inArc(q, wedge) ? q : inArc(wedge[1], [p, q]) ? wedge[1] : null;
+  return right && left && cross2(right, left) > 0 ? [right, left] : null;
+}
+
+export function develop(surface, faceId, R, { straight = false } = {}) {
   surface._disks ??= new Map();
   surface._diskEntries ??= 0;
-  const key = `${faceId}:${R}`;
+  const key = `${faceId}:${R}${straight ? ':straight' : ''}`;
   let disk = surface._disks.get(key);
   if (!disk) {
-    disk = new GeodesicDisk(surface, faceId, R);
+    disk = new GeodesicDisk(surface, faceId, R, { straight });
     const cap = surface.maxDisks ?? 2048;
     const maxEntries = surface.maxDiskEntries ?? 120000;
     while (

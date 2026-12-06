@@ -301,8 +301,8 @@ export class Surface {
     return coneContinuation(this, faceId, corner, dir);
   }
 
-  develop(faceId, R) {
-    return develop(this, faceId, R);
+  develop(faceId, R, opts) {
+    return develop(this, faceId, R, opts);
   }
 
   logMap(a, b, opts) {

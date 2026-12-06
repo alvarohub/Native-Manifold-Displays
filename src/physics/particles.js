@@ -178,7 +178,9 @@ export class ParticleSystem {
   }
 
   // For every particle, neighbours within geodesic radius R with the separation vector in the
-  // particle's chart frame: callback(p, q, vec, dist). Uses the geodesic disk around p's face.
+  // particle's chart frame: callback(p, q, vec, dist). Uses the geodesic disk around p's face, keeping only
+  // faces reached by straight rays (develop's `straight` option), so a disk that curls back on a saddle
+  // cannot report far-away particles as close.
   forEachNeighbour(R, callback) {
     const buckets = this.buckets ?? this.bucketByFace();
     const S = this.surface;
@@ -190,7 +192,7 @@ export class ParticleSystem {
       let disk = dense ? p._disk : null;
       let pp = disk && disk.R === diskR ? disk.toPlane(p) : null;
       if (!pp || Math.hypot(pp[0], pp[1]) > 0.18) {
-        disk = S.develop(p.faceId, diskR);
+        disk = S.develop(p.faceId, diskR, { straight: true });
         if (dense) p._disk = disk;
         pp = disk.toPlane(p);
       }
